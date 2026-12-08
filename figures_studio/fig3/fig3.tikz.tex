@@ -1,0 +1,105 @@
+\documentclass[border=6pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, calc, fit, backgrounds}
+
+\definecolor{oiBlue}{HTML}{0072B2}
+\definecolor{oiBlueBg}{HTML}{EFF6FB}
+\definecolor{oiGreen}{HTML}{009E73}
+\definecolor{oiGreenBg}{HTML}{EEF8F4}
+\definecolor{oiOrange}{HTML}{D55E00}
+\definecolor{oiOrangeBg}{HTML}{FDF2EB}
+\definecolor{oiGold}{HTML}{B87D00}
+\definecolor{oiGoldBg}{HTML}{FDF8EA}
+\definecolor{oiPink}{HTML}{CC79A7}
+\definecolor{oiPinkBg}{HTML}{FAF1F6}
+\definecolor{oiSlate}{HTML}{2C3E50}
+\definecolor{oiSlateBg}{HTML}{F4F6F8}
+
+\newcommand{\btitle}[1]{{\rmfamily\fontsize{9.6}{11.2}\selectfont\bfseries #1}}
+
+\begin{document}
+\begin{tikzpicture}[
+  font=\rmfamily\fontsize{9.5}{11.0}\selectfont,
+  >=Stealth,
+  line cap=round,
+  line join=round,
+  oarr/.style={->, line width=1.15pt, rounded corners=3pt},
+  box/.style={
+    draw=#1, fill=#1Bg, line width=1.05pt, rounded corners=3.5pt,
+    inner sep=5.5pt, align=center
+  },
+  hdr/.style={
+    font=\rmfamily\fontsize{9.8}{11.5}\selectfont\bfseries, anchor=west
+  },
+  layerframe/.style={
+    draw=#1, fill=#1Bg!38!white, line width=1.15pt, dashed, rounded corners=5pt,
+    inner sep=9pt
+  }
+]
+
+\node[box=oiSlate, text width=3.15cm, minimum height=1.55cm] (feat) at (0, 0) {
+  \btitle{Head Feature $f_t$}\\
+  Additive: $\mathbb{R}^{128}$\\
+  Bilinear: $\mathbb{R}^{288}$
+};
+
+% 4 parallel training objectives stacked with generous 1.65cm vertical spacing
+\node[box=oiBlue, text width=5.45cm, minimum height=0.95cm] (lce) at (6.00, 2.40) {
+  \btitle{Emotion Weighted CE} ($w=1.0$)\\
+  Smooth $\eta=0.05$, class weights $n_k^{-1/2}$
+};
+\node[box=oiGreen, text width=5.45cm, minimum height=0.95cm] (lsh) at (6.00, 0.80) {
+  \btitle{Transition Binary CE} ($w=0.25$)\\
+  Adjacent-turn shift $v_t = \mathbf{1}\{y_t\ne y_{t-1}\}$
+};
+\node[box=oiGold, text width=5.45cm, minimum height=0.95cm] (lsc) at (6.00, -0.80) {
+  \btitle{Supervised Contrastive} ($w=0.05$)\\
+  Same-emotion batch pairs ($\tau=0.1$)
+};
+\node[box=oiPink, text width=5.45cm, minimum height=0.95cm] (lda) at (6.00, -2.40) {
+  \btitle{Domain Adversarial} ($w=0.05$)\\
+  $\mathrm{GRL}_{1.0}$ over MELD vs. DailyDialog
+};
+
+\node[box=oiOrange, text width=4.20cm, minimum height=1.50cm] (sel) at (12.40, 1.15) {
+  \btitle{Source-Dev Selector}\\
+  Max MELD-dev weighted-F1\\
+  over $3$ epochs ($\mathcal{D}_{T,\mathrm{eval}}$ excluded)
+};
+
+\node[box=oiSlate, text width=4.20cm, minimum height=1.35cm] (eval) at (12.40, -1.25) {
+  \btitle{Target Evaluation}\\
+  $1{,}000$-turn DailyDialog slice\\
+  ($8$ paired training seeds)
+};
+
+% Orthogonal split from feat -> 4 losses
+\coordinate (fSplit) at ($(feat.east) + (0.65cm, 0)$);
+\draw[line width=1.15pt, oiSlate] (feat.east) -- (fSplit);
+\draw[oarr, oiBlue]  (fSplit) |- (lce.west);
+\draw[oarr, oiGreen] (fSplit) |- (lsh.west);
+\draw[oarr, oiGold]  (fSplit) |- (lsc.west);
+\draw[oarr, oiPink]  (fSplit) |- (lda.west);
+
+% Orthogonal join from 4 losses -> selector
+\coordinate (lJoin) at ($(lce.east) + (0.65cm, 0)$);
+\draw[line width=1.15pt, oiBlue,  rounded corners=3pt] (lce.east) -- (lJoin) |- (sel.west);
+\draw[line width=1.15pt, oiGreen, rounded corners=3pt] (lsh.east) -| (lJoin);
+\draw[line width=1.15pt, oiGold,  rounded corners=3pt] (lsc.east) -| (lJoin);
+\draw[line width=1.15pt, oiPink,  rounded corners=3pt] (lda.east) -| (lJoin);
+\draw[oarr, oiOrange] (lJoin |- sel.west) -- (sel.west);
+
+\draw[oarr, oiOrange] (sel.south) -- (eval.north);
+
+\node[hdr, text=oiOrange] (Tmain) at ($(feat.north west |- lce.north) + (0, 0.45cm)$)
+  {Multi-Task Loss Composition and Source-Development Selection Boundary};
+\begin{scope}[on background layer]
+  \node[layerframe=oiOrange, fit=(Tmain)(feat)(lce)(lsh)(lsc)(lda)(sel)(eval)] {};
+\end{scope}
+
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,21 @@
+{
+  "title": "Normalized Low-Rank Gated Bilinear Interaction for Target-Adapted Conversational Emotion and Transition Recognition: Reproducibility Code, Benchmark Data, and Vector Figures (v1.0.0)",
+  "description": "Reproducible eight-seed metrics, historical branch trajectories, head-only screen records, and publication figure generation scripts.",
+  "upload_type": "software",
+  "access_right": "open",
+  "license": "MIT",
+  "version": "1.0.0",
+  "keywords": [
+    "conversational emotion recognition, bilinear interaction, low-rank fusion, Qwen3, LoRA"
+  ],
+  "creators": [
+    {
+      "name": "Nguyen, Minh Tuan",
+      "affiliation": "Posts and Telecommunications Institute of Technology (PTIT)"
+    },
+    {
+      "name": "Bui, Phi Hung",
+      "affiliation": "Posts and Telecommunications Institute of Technology (PTIT)"
+    }
+  ]
+}

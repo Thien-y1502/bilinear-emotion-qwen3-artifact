@@ -1,0 +1,126 @@
+\documentclass[border=6pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, calc, fit, backgrounds}
+
+\definecolor{oiBlue}{HTML}{0072B2}
+\definecolor{oiBlueBg}{HTML}{EFF6FB}
+\definecolor{oiGreen}{HTML}{009E73}
+\definecolor{oiGreenBg}{HTML}{EEF8F4}
+\definecolor{oiOrange}{HTML}{D55E00}
+\definecolor{oiOrangeBg}{HTML}{FDF2EB}
+\definecolor{oiGold}{HTML}{B87D00}
+\definecolor{oiGoldBg}{HTML}{FDF8EA}
+\definecolor{oiPink}{HTML}{CC79A7}
+\definecolor{oiPinkBg}{HTML}{FAF1F6}
+\definecolor{oiSlate}{HTML}{2C3E50}
+\definecolor{oiSlateBg}{HTML}{F4F6F8}
+
+\newcommand{\btitle}[1]{{\rmfamily\fontsize{9.6}{11.2}\selectfont\bfseries #1}}
+
+\begin{document}
+\begin{tikzpicture}[
+  font=\rmfamily\fontsize{9.5}{11.0}\selectfont,
+  >=Stealth,
+  line cap=round,
+  line join=round,
+  oarr/.style={->, line width=1.15pt, rounded corners=3pt},
+  box/.style={
+    draw=#1, fill=#1Bg, line width=1.05pt, rounded corners=3.5pt,
+    inner sep=5.5pt, align=center
+  },
+  hdr/.style={
+    font=\rmfamily\fontsize{9.8}{11.5}\selectfont\bfseries, anchor=west
+  },
+  layerframe/.style={
+    draw=#1, fill=#1Bg!38!white, line width=1.15pt, dashed, rounded corners=5pt,
+    inner sep=9pt
+  }
+]
+
+% Branch 1 (Top): Context utterances
+\node[box=oiSlate, text width=2.85cm, minimum height=1.15cm] (ctx) at (0, 1.05) {
+  \btitle{Context Window}\\
+  Previous turns $c_t$\\
+  ($\le 8$ turns)
+};
+\node[box=oiBlue, text width=3.35cm, minimum height=1.15cm, right=0.65cm of ctx] (enc1) {
+  \btitle{Shared Qwen3+LoRA}\\
+  Last-token vector $e_t$\\
+  (max $128$ tokens)
+};
+\node[box=oiGreen, text width=3.10cm, minimum height=1.15cm, right=0.65cm of enc1] (proj1) {
+  \btitle{Context Branch}\\
+  $\mathrm{LN}\!\to\!\mathrm{Affine}\!\to\!\mathrm{GELU}$\\
+  $a_t \in \mathbb{R}^{128}$
+};
+
+% Branch 2 (Bottom): Current utterance
+\node[box=oiSlate, text width=2.85cm, minimum height=1.15cm] (cur) at (0, -1.05) {
+  \btitle{Current Turn}\\
+  Utterance text $u_t$\\
+  (speaker prefix)
+};
+\node[box=oiBlue, text width=3.35cm, minimum height=1.15cm, right=0.65cm of cur] (enc2) {
+  \btitle{Shared Qwen3+LoRA}\\
+  Last-token vector $o_t$\\
+  (max $64$ tokens)
+};
+\node[box=oiGreen, text width=3.10cm, minimum height=1.15cm, right=0.65cm of enc2] (proj2) {
+  \btitle{Current Branch}\\
+  $\mathrm{LN}\!\to\!\mathrm{Affine}\!\to\!\mathrm{GELU}$\\
+  $b_t \in \mathbb{R}^{128}$
+};
+
+% Interaction & Fusion
+\node[box=oiGold, text width=3.55cm, minimum height=2.55cm] (inter) at ($(proj1.east)!0.5!(proj2.east) + (2.75cm, 0)$) {
+  \btitle{Interaction Core}\\
+  $\ell_2$-normalize $\bar{a}_t,\bar{b}_t$\\
+  Rank-$32$ product $q_t$\\
+  $\mathrm{LN}(q_t) \odot g_t \to z_t$\\
+  Residual $h_t^{\mathrm{B}}=[a_t;b_t]$
+};
+
+% Outputs (Top & Bottom right)
+\node[box=oiOrange, text width=3.20cm, minimum height=1.15cm] (emo) at ($(inter.east) + (2.80cm, 1.05cm)$) {
+  \btitle{7-Way Emotion Head}\\
+  Logits $\ell_t^{\mathrm{B}} \in \mathbb{R}^7$\\
+  $W_b h_t^{\mathrm{B}} + b_b + 0.1 W_z z_t$
+};
+\node[box=oiPink, text width=3.20cm, minimum height=1.15cm] (trn) at ($(inter.east) + (2.80cm, -1.05cm)$) {
+  \btitle{Transition Head}\\
+  Binary logit $s_t^{\mathrm{B}} \in \mathbb{R}$\\
+  $w_s^{\mathsf{T}}[h_t^{\mathrm{B}};z_t]+b_s$
+};
+
+% Strictly orthogonal horizontal & L-junction arrows
+\draw[oarr, oiSlate] (ctx.east) -- (enc1.west);
+\draw[oarr, oiSlate] (cur.east) -- (enc2.west);
+\draw[oarr, oiBlue]  (enc1.east) -- (proj1.west);
+\draw[oarr, oiBlue]  (enc2.east) -- (proj2.west);
+
+\coordinate (inJoin1) at ($(proj1.east) + (0.42cm, 0)$);
+\coordinate (inJoin2) at ($(proj2.east) + (0.42cm, 0)$);
+\draw[oarr, oiGreen] (proj1.east) -- (inJoin1) |- ([yshift=10pt]inter.west);
+\draw[oarr, oiGreen] (proj2.east) -- (inJoin2) |- ([yshift=-10pt]inter.west);
+
+\coordinate (outFork) at ($(inter.east) + (0.48cm, 0)$);
+\draw[line width=1.15pt, oiGold] (inter.east) -- (outFork);
+\draw[oarr, oiOrange] (outFork) |- (emo.west);
+\draw[oarr, oiPink]   (outFork) |- (trn.west);
+
+% Note banner cleanly inside bottom of outer frame
+\node[font=\rmfamily\fontsize{8.9}{10.4}\selectfont, text=oiSlate, align=center] (note) at ($(inter.south) + (-1.3cm, -0.75cm)$)
+  {Additive control replaces the interaction stage with $h_t^{\mathrm{A}} = a_t + b_t$; shared Qwen3+LoRA backbone, training rows, and exclusion of gold $y_{t-1}$ remain identical.};
+
+\node[hdr, text=oiBlue] (Tmain) at ($(ctx.north west) + (0, 0.42cm)$)
+  {Text and Feature Flow of the Normalized Low-Rank Gated Bilinear Classifier};
+\begin{scope}[on background layer]
+  \node[layerframe=oiBlue, fit=(Tmain)(ctx)(cur)(enc1)(enc2)(proj1)(proj2)(inter)(emo)(trn)(note)] {};
+\end{scope}
+
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,5 @@
+stage_idx,stage,macro_diff_s17,macro_diff_s71,weighted_diff_s17,weighted_diff_s71
+1,Source only,-0.0407,0.0052,-0.0038,-0.0243
+2,Mixed labels,-0.0122,-0.0295,0.0115,-0.0370
+3,+SCL/GRL,-0.0648,0.0084,0.0202,0.0243
+4,+Normalized core,0.0113,0.0385,0.0205,0.0120

@@ -1,0 +1,105 @@
+\documentclass[border=6pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, calc, fit, backgrounds}
+
+\definecolor{oiBlue}{HTML}{0072B2}
+\definecolor{oiBlueBg}{HTML}{EFF6FB}
+\definecolor{oiGreen}{HTML}{009E73}
+\definecolor{oiGreenBg}{HTML}{EEF8F4}
+\definecolor{oiOrange}{HTML}{D55E00}
+\definecolor{oiOrangeBg}{HTML}{FDF2EB}
+\definecolor{oiGold}{HTML}{B87D00}
+\definecolor{oiGoldBg}{HTML}{FDF8EA}
+\definecolor{oiSlate}{HTML}{2C3E50}
+\definecolor{oiSlateBg}{HTML}{F4F6F8}
+
+\newcommand{\btitle}[1]{{\rmfamily\fontsize{9.6}{11.2}\selectfont\bfseries #1}}
+
+\begin{document}
+\begin{tikzpicture}[
+  font=\rmfamily\fontsize{9.5}{11.0}\selectfont,
+  >=Stealth,
+  line cap=round,
+  line join=round,
+  oarr/.style={->, line width=1.15pt, rounded corners=3pt},
+  box/.style={
+    draw=#1, fill=#1Bg, line width=1.05pt, rounded corners=3.5pt,
+    inner sep=5.5pt, align=center
+  },
+  hdr/.style={
+    font=\rmfamily\fontsize{9.8}{11.5}\selectfont\bfseries, anchor=west
+  },
+  layerframe/.style={
+    draw=#1, fill=#1Bg!38!white, line width=1.15pt, dashed, rounded corners=5pt,
+    inner sep=9pt
+  }
+]
+
+\node[box=oiSlate, text width=2.45cm, minimum height=1.05cm] (ea) at (0, 0.90) {
+  \btitle{Context Vec.}\\
+  $a_t \in \mathbb{R}^{128}$
+};
+\node[box=oiSlate, text width=2.45cm, minimum height=1.05cm] (ob) at (0, -0.90) {
+  \btitle{Current Vec.}\\
+  $b_t \in \mathbb{R}^{128}$
+};
+
+\node[box=oiBlue, text width=2.85cm, minimum height=1.05cm, right=0.65cm of ea] (na) {
+  \btitle{Unit-Norm Context}\\
+  $\bar{a}_t = \mathrm{LN}(a_t)/\|\cdot\|_2$
+};
+\node[box=oiBlue, text width=2.85cm, minimum height=1.05cm, right=0.65cm of ob] (nb) {
+  \btitle{Unit-Norm Current}\\
+  $\bar{b}_t = \mathrm{LN}(b_t)/\|\cdot\|_2$
+};
+
+\node[box=oiGreen, text width=3.20cm, minimum height=1.25cm] (uv) at ($(na.east)!0.5!(nb.east) + (2.55cm, 0.25cm)$) {
+  \btitle{Rank-32 Product}\\
+  $q_t = (U\bar{a}_t) \odot (V\bar{b}_t)$
+};
+
+\node[box=oiGold, text width=3.20cm, minimum height=0.95cm] (gt) at ($(uv.south) + (0, -0.95cm)$) {
+  \btitle{Input Gate}\\
+  $g_t = \sigma(W_g[a_t;b_t]+b_g)$
+};
+
+\node[box=oiGreen, text width=2.85cm, minimum height=1.25cm, right=0.75cm of uv] (zn) {
+  \btitle{Gated Core}\\
+  $z_t = \mathrm{LN}(q_t) \odot g_t$
+};
+
+\node[box=oiOrange, text width=3.45cm, minimum height=1.95cm, right=0.75cm of zn] (res) {
+  \btitle{Residual Class Logits}\\
+  $\ell_t^{\mathrm{B}} = W_b[a_t;b_t] + b_b$\\
+  $+\, 0.1\,(W_z z_t + b_z)$
+};
+
+\draw[oarr, oiSlate] (ea.east) -- (na.west);
+\draw[oarr, oiSlate] (ob.east) -- (nb.west);
+
+\coordinate (nTurn) at ($(na.east) + (0.40cm, 0)$);
+\draw[oarr, oiBlue] (na.east) -- (nTurn) |- ([yshift=4pt]uv.west);
+\draw[oarr, oiBlue] (nb.east) -- (nTurn |- nb.east) |- ([yshift=-4pt]uv.west);
+
+\draw[oarr, oiGreen] (uv.east) -- (zn.west);
+\draw[oarr, oiGold]  (gt.east) -| (zn.south);
+\draw[oarr, oiGreen] (zn.east) -- (res.west);
+
+% Direct dashed residual [a_t; b_t] cleanly above
+\coordinate (topBus) at ($(na.north) + (0, 0.48cm)$);
+\draw[oarr, oiSlate, dashed] (ea.north) |- (topBus) -| (res.north)
+  node[pos=0.30, above=2pt, font=\rmfamily\fontsize{8.8}{10.2}\selectfont]
+  {Direct concatenated residual path $h_t^{\mathrm{B}} = [a_t; b_t] \in \mathbb{R}^{256}$};
+
+\node[hdr, text=oiGreen] (Tmain) at ($(ea.north west) + (0, 1.30cm)$)
+  {Normalized Rank-32 Interaction Core and Residual Logit Composition};
+\begin{scope}[on background layer]
+  \node[layerframe=oiGreen, fit=(Tmain)(ea)(ob)(na)(nb)(uv)(gt)(zn)(res)(topBus)] {};
+\end{scope}
+
+\end{tikzpicture}
+\end{document}
