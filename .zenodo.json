@@ -1,12 +1,13 @@
 {
-  "title": "Normalized Low-Rank Gated Bilinear Interaction for Target-Adapted Conversational Emotion and Transition Recognition: Reproducibility Code, Benchmark Data, and Vector Figures (v1.0.0)",
-  "description": "Reproducible eight-seed metrics, historical branch trajectories, head-only screen records, and publication figure generation scripts.",
+  "title": "Normalized Low-Rank Gated Bilinear Heads for Dual-Corpus Conversational Emotion and Transition Recognition: Reproducibility Code, Benchmark Data, and Vector Figures (v1.0.0)",
+  "description": "Reproducible 8-seed Qwen3-0.6B LoRA MELD-to-DailyDialog evaluation and staged post-J38 GPU factorial isolation script (Concat-288 & blind DailyDialog test).",
   "upload_type": "software",
   "access_right": "open",
   "license": "MIT",
   "version": "1.0.0",
   "keywords": [
-    "conversational emotion recognition, bilinear interaction, low-rank fusion, Qwen3, LoRA"
+    "reproducibility",
+    "scientific-computing"
   ],
   "creators": [
     {

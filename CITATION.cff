@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use this artifact, please cite the accompanying manuscript and repository."
-title: "Normalized Low-Rank Gated Bilinear Interaction for Target-Adapted Conversational Emotion and Transition Recognition — Reproducibility & Figure Artifact"
+title: "Normalized Low-Rank Gated Bilinear Heads for Dual-Corpus Conversational Emotion and Transition Recognition — Reproducibility & Figure Artifact"
 version: "1.0.0"
 date-released: "2026-12-09"
 license: MIT

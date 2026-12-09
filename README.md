@@ -1,8 +1,8 @@
-# Normalized Low-Rank Gated Bilinear Interaction for Target-Adapted Conversational Emotion and Transition Recognition
+# Normalized Low-Rank Gated Bilinear Heads for Dual-Corpus Conversational Emotion and Transition Recognition
 
 **Public Reproducibility Code, Benchmark Data, and Publication Figure Artifact (`v1.0.0`)**
 
-Reproducible eight-seed metrics, historical branch trajectories, head-only screen records, and publication figure generation scripts.
+Reproducible 8-seed Qwen3-0.6B LoRA MELD-to-DailyDialog evaluation and staged post-J38 GPU factorial isolation script (Concat-288 & blind DailyDialog test).
 
 ## Repository Structure
 
