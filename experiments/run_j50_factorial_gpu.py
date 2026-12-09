@@ -173,12 +173,60 @@ def build_matched_head(kind: str, dim: int, proj: int = 128, rank: int = 32):
     raise ValueError(kind)
 
 
-def run_gpu_factorial(args: argparse.Namespace) -> None:
+def _inject_exact_lora(base_model, r: int = 8, lora_alpha: int = 16, lora_dropout: float = 0.05, target_modules=("q_proj", "v_proj")):
+    import math
     import torch
     import torch.nn.functional as F
-    from peft import LoraConfig, get_peft_model
+    from torch import nn
+
+    class _ExactLoRALinear(nn.Module):
+        def __init__(self, base: nn.Linear):
+            super().__init__()
+            self.base = base
+            self.base.requires_grad_(False)
+            self.scaling = float(lora_alpha) / float(r)
+            self.drop = nn.Dropout(p=lora_dropout) if lora_dropout > 0 else nn.Identity()
+            self.lora_A = nn.Parameter(torch.empty(r, base.in_features, dtype=torch.float32, device=base.weight.device))
+            self.lora_B = nn.Parameter(torch.zeros(base.out_features, r, dtype=torch.float32, device=base.weight.device))
+            nn.init.kaiming_uniform_(self.lora_A, a=math.sqrt(5))
+
+        def forward(self, x: torch.Tensor) -> torch.Tensor:
+            y = self.base(x)
+            with torch.autocast(device_type=x.device.type, enabled=False):
+                d = self.drop(x.float())
+                z = F.linear(F.linear(d, self.lora_A), self.lora_B) * self.scaling
+            return y + z.to(y.dtype)
+
+    base_model.requires_grad_(False)
+    for name, mod in list(base_model.named_modules()):
+        if isinstance(mod, nn.Linear) and name.rsplit(".", 1)[-1] in target_modules:
+            parent_name, _, child_name = name.rpartition(".")
+            parent = base_model.get_submodule(parent_name) if parent_name else base_model
+            setattr(parent, child_name, _ExactLoRALinear(mod))
+    return base_model
+
+
+def run_gpu_factorial(args: argparse.Namespace) -> None:
+    import hashlib
+    import os
+    os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
+    os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
+    import pandas as pd
+    import torch
+    import torch.nn.functional as F
+    from scipy import stats
     from sklearn.metrics import accuracy_score, f1_score
     from transformers import AutoModel, AutoTokenizer
+
+    try:
+        from peft import LoraConfig, get_peft_model
+        has_peft = True
+    except ImportError:
+        has_peft = False
+
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    cache_dir = RESULTS_DIR / "cache_factorial"
+    cache_dir.mkdir(parents=True, exist_ok=True)
 
     meld_train = load_meld_examples(args.meld_dir / "train_sent_emo.csv", cap=1200)
     meld_dev = load_meld_examples(args.meld_dir / "dev_sent_emo.csv")
@@ -189,8 +237,8 @@ def run_gpu_factorial(args: argparse.Namespace) -> None:
     train_data = meld_train + dd_train
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    dtype = torch.float16 if device == "cuda" else torch.float32
-    tok = AutoTokenizer.from_pretrained(args.model, use_fast=True)
+    dtype = (torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16) if device == "cuda" else torch.float32
+    tok = AutoTokenizer.from_pretrained(args.model, use_fast=True, local_files_only=True)
 
     class _GR(torch.autograd.Function):
         @staticmethod
@@ -216,7 +264,9 @@ def run_gpu_factorial(args: argparse.Namespace) -> None:
         logp = sim - torch.logsumexp(sim, dim=1, keepdim=True)
         return -(logp.masked_fill(~pos, 0.0).sum(dim=1)[valid] / pos.sum(dim=1)[valid]).mean()
 
-    def eval_split(enc, head, rows):
+    inv_labels = {v: k for k, v in LABELS.items()}
+
+    def eval_split(enc, head, rows, with_preds: bool = False):
         enc.eval(); head.eval()
         logits_all, shift_all, y_all, sy_all = [], [], [], []
         with torch.no_grad():
@@ -224,8 +274,9 @@ def run_gpu_factorial(args: argparse.Namespace) -> None:
                 sub = rows[s : s + 32]
                 a = tok([r["context"] for r in sub], return_tensors="pt", padding=True, truncation=True, max_length=128).to(device)
                 c = tok([r["current"] for r in sub], return_tensors="pt", padding=True, truncation=True, max_length=64).to(device)
-                e = pool_last(enc(**a).last_hidden_state, a["attention_mask"]).float()
-                o = pool_last(enc(**c).last_hidden_state, c["attention_mask"]).float()
+                with torch.autocast(device_type="cuda", dtype=dtype, enabled=(device == "cuda")):
+                    e = pool_last(enc(**a).last_hidden_state, a["attention_mask"]).float()
+                    o = pool_last(enc(**c).last_hidden_state, c["attention_mask"]).float()
                 dl, sl, _ = head(e, o)
                 logits_all.append(dl.cpu()); shift_all.append(sl.cpu())
                 y_all.extend(r["label"] for r in sub); sy_all.extend(r["shift"] for r in sub)
@@ -233,23 +284,45 @@ def run_gpu_factorial(args: argparse.Namespace) -> None:
         spreds = (torch.cat(shift_all).numpy() >= 0.0).astype(int)
         yy = np.array(y_all)
         ss = np.array(sy_all)
-        return {
+        pc_f1 = f1_score(yy, preds, labels=list(range(7)), average=None, zero_division=0)
+        res = {
             "macro_f1": float(f1_score(yy, preds, average="macro", zero_division=0)),
             "weighted_f1": float(f1_score(yy, preds, average="weighted", zero_division=0)),
             "accuracy": float(accuracy_score(yy, preds)),
             "shift_f1": float(f1_score(ss, spreds, average="binary", zero_division=0)),
+            "per_class_f1": {inv_labels[i]: float(pc_f1[i]) for i in range(7)},
             "n": int(len(yy)),
         }
+        if with_preds:
+            return res, preds, spreds
+        return res
 
     records = []
+    blind_preds = {}
     for seed in args.seeds:
         for kind in ("additive_128", "concat_288_nomult", "bilinear_nogate", "bilinear_full"):
+            cpath = cache_dir / f"j50_{kind}_s{seed}.json"
+            ppath = cache_dir / f"j50_{kind}_s{seed}_preds.npz"
+            if cpath.exists() and ppath.exists():
+                records.append(json.loads(cpath.read_text(encoding="utf-8")))
+                z = np.load(ppath)
+                blind_preds[(seed, kind)] = (z["preds"], z["spreds"])
+                continue
+
             random.seed(seed); np.random.seed(seed); torch.manual_seed(seed)
             if torch.cuda.is_available():
                 torch.cuda.manual_seed_all(seed)
-            base = AutoModel.from_pretrained(args.model, dtype=dtype, low_cpu_mem_usage=True).to(device)
-            lcfg = LoraConfig(r=8, lora_alpha=16, lora_dropout=0.05, bias="none", target_modules=["q_proj", "v_proj"], task_type="FEATURE_EXTRACTION")
-            enc = get_peft_model(base, lcfg).to(device)
+            base = AutoModel.from_pretrained(args.model, dtype=dtype, low_cpu_mem_usage=True, local_files_only=True, use_kernels=False)
+            base.config.use_cache = False
+            if has_peft:
+                lcfg = LoraConfig(r=8, lora_alpha=16, lora_dropout=0.05, bias="none", target_modules=["q_proj", "v_proj"], task_type="FEATURE_EXTRACTION")
+                enc = get_peft_model(base, lcfg)
+            else:
+                enc = _inject_exact_lora(base, r=8, lora_alpha=16, lora_dropout=0.05, target_modules=("q_proj", "v_proj"))
+            if hasattr(enc, "gradient_checkpointing_enable"):
+                enc.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+            enc = enc.to(device)
+
             head = build_matched_head(kind, int(enc.config.hidden_size)).to(device)
             dom_head = torch.nn.Linear(head.feat_dim, 2).to(device)
             params = [p for p in enc.parameters() if p.requires_grad] + list(head.parameters()) + list(dom_head.parameters())
@@ -262,14 +335,15 @@ def run_gpu_factorial(args: argparse.Namespace) -> None:
             best_wf1, best_h, best_e = -1.0, None, None
             t0 = time.time()
             for _ in range(3):
-                enc.train(); head.train()
+                enc.train(); head.train(); dom_head.train()
                 perm = torch.randperm(len(train_data))
                 for s in range(0, len(perm), 32):
                     sub = [train_data[int(i)] for i in perm[s : s + 32]]
                     a = tok([r["context"] for r in sub], return_tensors="pt", padding=True, truncation=True, max_length=128).to(device)
                     c = tok([r["current"] for r in sub], return_tensors="pt", padding=True, truncation=True, max_length=64).to(device)
-                    e = pool_last(enc(**a).last_hidden_state, a["attention_mask"]).float()
-                    o = pool_last(enc(**c).last_hidden_state, c["attention_mask"]).float()
+                    with torch.autocast(device_type="cuda", dtype=dtype, enabled=(device == "cuda")):
+                        e = pool_last(enc(**a).last_hidden_state, a["attention_mask"]).float()
+                        o = pool_last(enc(**c).last_hidden_state, c["attention_mask"]).float()
                     y = torch.tensor([r["label"] for r in sub], device=device)
                     sy = torch.tensor([r["shift"] for r in sub], dtype=torch.float32, device=device)
                     d = torch.tensor([r["domain"] for r in sub], dtype=torch.long, device=device)
@@ -284,23 +358,148 @@ def run_gpu_factorial(args: argparse.Namespace) -> None:
 
             head.load_state_dict({k: v.to(device) for k, v in best_h.items()})
             cur_sd = enc.state_dict(); cur_sd.update({k: v.to(device) for k, v in best_e.items()}); enc.load_state_dict(cur_sd)
+            m_dev_best = eval_split(enc, head, meld_dev)
             m_prefix = eval_split(enc, head, dd_prefix)
-            m_blind = eval_split(enc, head, dd_blind)
-            records.append(
-                {
-                    "seed": seed,
-                    "kind": kind,
-                    "head_params": sum(p.numel() for p in head.parameters()),
-                    "elapsed_s": round(time.time() - t0, 2),
-                    "meld_dev_wf1": best_wf1,
-                    "dd_prefix_1000": m_prefix,
-                    "dd_blind_after_1000": m_blind,
+            m_blind, blind_p, blind_sp = eval_split(enc, head, dd_blind, with_preds=True)
+            rec = {
+                "seed": seed,
+                "kind": kind,
+                "lora_backend": "peft" if has_peft else "exact_pytorch_lora",
+                "head_params": sum(p.numel() for p in head.parameters()),
+                "lora_params": sum(p.numel() for n, p in enc.named_parameters() if p.requires_grad),
+                "elapsed_s": round(time.time() - t0, 2),
+                "meld_dev": m_dev_best,
+                "meld_dev_wf1": best_wf1,
+                "dd_prefix_1000": m_prefix,
+                "dd_blind_after_1000": m_blind,
+            }
+            records.append(rec)
+            blind_preds[(seed, kind)] = (blind_p, blind_sp)
+            cpath.write_text(json.dumps(rec, indent=2), encoding="utf-8")
+            np.savez_compressed(ppath, preds=blind_p, spreds=blind_sp)
+            print(json.dumps({"seed": seed, "kind": kind, "elapsed_s": rec["elapsed_s"], "meld_wf1": round(best_wf1, 4), "dd_blind_mf1": round(m_blind["macro_f1"], 4), "dd_blind_sf1": round(m_blind["shift_f1"], 4)}), flush=True)
+
+            del base, enc, head, dom_head, opt, best_h, best_e
+            if device == "cuda":
+                torch.cuda.empty_cache()
+
+    # Tabulate runs, summary, paired statistics, dialogue-clustered bootstrap, per-class F1, and manifest
+    run_rows = []
+    pc_rows = []
+    for r in records:
+        for split_name in ("meld_dev", "dd_prefix_1000", "dd_blind_after_1000"):
+            m = r[split_name]
+            run_rows.append({
+                "seed": r["seed"], "kind": r["kind"], "split": split_name,
+                "head_params": r["head_params"], "elapsed_s": r["elapsed_s"],
+                "macro_f1": m["macro_f1"], "weighted_f1": m["weighted_f1"],
+                "accuracy": m["accuracy"], "shift_f1": m["shift_f1"], "n": m["n"],
+            })
+            for emo, f1v in m["per_class_f1"].items():
+                pc_rows.append({"seed": r["seed"], "kind": r["kind"], "split": split_name, "emotion": emo, "f1": f1v})
+
+    df_runs = pd.DataFrame(run_rows)
+    df_runs.to_csv(RESULTS_DIR / "j50_gpu_factorial_runs.csv", index=False)
+
+    df_sum = df_runs.groupby(["split", "kind"], as_index=False).agg(
+        head_params=("head_params", "first"),
+        macro_f1_mean=("macro_f1", "mean"), macro_f1_sd=("macro_f1", "std"),
+        weighted_f1_mean=("weighted_f1", "mean"), weighted_f1_sd=("weighted_f1", "std"),
+        accuracy_mean=("accuracy", "mean"), accuracy_sd=("accuracy", "std"),
+        shift_f1_mean=("shift_f1", "mean"), shift_f1_sd=("shift_f1", "std"),
+    )
+    df_sum.to_csv(RESULTS_DIR / "j50_gpu_factorial_summary.csv", index=False)
+
+    df_pc = pd.DataFrame(pc_rows)
+    df_pc.groupby(["split", "kind", "emotion"], as_index=False).agg(f1_mean=("f1", "mean"), f1_sd=("f1", "std")).to_csv(
+        RESULTS_DIR / "j50_gpu_factorial_per_class_f1.csv", index=False
+    )
+
+    # Seed-level paired tests & dialogue-clustered bootstrap 95% CIs on blind DailyDialog
+    yy_blind = np.array([x["label"] for x in dd_blind])
+    ss_blind = np.array([x["shift"] for x in dd_blind])
+    dialog_ids = [str(x["dialog_id"]) for x in dd_blind]
+    uniq_dids = sorted(set(dialog_ids))
+    did_to_idx = {d: [] for d in uniq_dids}
+    for idx_row, d in enumerate(dialog_ids):
+        did_to_idx[d].append(idx_row)
+    did_idx_lists = [np.array(did_to_idx[d], dtype=np.int64) for d in uniq_dids]
+
+    paired_rows = []
+    for split_name in ("meld_dev", "dd_prefix_1000", "dd_blind_after_1000"):
+        sub = df_runs[df_runs["split"] == split_name]
+        for a_kind, b_kind in [
+            ("bilinear_full", "concat_288_nomult"),
+            ("bilinear_full", "bilinear_nogate"),
+            ("bilinear_full", "additive_128"),
+            ("bilinear_nogate", "concat_288_nomult"),
+        ]:
+            for metric in ("macro_f1", "weighted_f1", "accuracy", "shift_f1"):
+                va = np.array([float(sub[(sub["kind"] == a_kind) & (sub["seed"] == s)][metric].iloc[0]) for s in args.seeds])
+                vb = np.array([float(sub[(sub["kind"] == b_kind) & (sub["seed"] == s)][metric].iloc[0]) for s in args.seeds])
+                diff = va - vb
+                sd = float(diff.std(ddof=1)) if len(diff) > 1 else 0.0
+                t_stat, t_p = stats.ttest_rel(va, vb) if len(diff) > 1 and sd > 0 else (float("nan"), float("nan"))
+                try:
+                    w_stat, w_p = stats.wilcoxon(diff) if np.any(diff != 0) else (0.0, 1.0)
+                except Exception:
+                    w_stat, w_p = float("nan"), float("nan")
+                row = {
+                    "split": split_name, "contrast": f"{a_kind} - {b_kind}", "metric": metric,
+                    "n_seeds": len(args.seeds), "mean_diff": float(diff.mean()), "sd_diff": sd,
+                    "wins": int((diff > 0).sum()), "t_stat": float(t_stat), "t_pvalue": float(t_p),
+                    "wilcoxon_stat": float(w_stat), "wilcoxon_pvalue": float(w_p),
                 }
-            )
-            print(json.dumps(records[-1]), flush=True)
+                if split_name == "dd_blind_after_1000":
+                    rng = np.random.default_rng(202612)
+                    boot_diffs = []
+                    for _ in range(1000):
+                        sampled_dids = rng.integers(0, len(did_idx_lists), size=len(did_idx_lists))
+                        b_idx = np.concatenate([did_idx_lists[k] for k in sampled_dids])
+                        yb, sb = yy_blind[b_idx], ss_blind[b_idx]
+                        seed_d = []
+                        for s in args.seeds:
+                            pa, spa = blind_preds[(s, a_kind)]
+                            pb, spb = blind_preds[(s, b_kind)]
+                            if metric == "macro_f1":
+                                ma = f1_score(yb, pa[b_idx], average="macro", zero_division=0)
+                                mb = f1_score(yb, pb[b_idx], average="macro", zero_division=0)
+                            elif metric == "weighted_f1":
+                                ma = f1_score(yb, pa[b_idx], average="weighted", zero_division=0)
+                                mb = f1_score(yb, pb[b_idx], average="weighted", zero_division=0)
+                            elif metric == "accuracy":
+                                ma = accuracy_score(yb, pa[b_idx])
+                                mb = accuracy_score(yb, pb[b_idx])
+                            else:
+                                ma = f1_score(sb, spa[b_idx], average="binary", zero_division=0)
+                                mb = f1_score(sb, spb[b_idx], average="binary", zero_division=0)
+                            seed_d.append(ma - mb)
+                        boot_diffs.append(float(np.mean(seed_d)))
+                    row["dialog_cluster_ci95_low"] = float(np.quantile(boot_diffs, 0.025))
+                    row["dialog_cluster_ci95_high"] = float(np.quantile(boot_diffs, 0.975))
+                paired_rows.append(row)
+    pd.DataFrame(paired_rows).to_csv(RESULTS_DIR / "j50_gpu_factorial_paired_stats.csv", index=False)
 
     with open(RESULTS_DIR / "j50_gpu_factorial_report.json", "w", encoding="utf-8") as f:
-        json.dump({"records": records, "dd_prefix_n": len(dd_prefix), "dd_blind_n": len(dd_blind)}, f, indent=2)
+        json.dump(
+            {
+                "seeds": args.seeds,
+                "dd_prefix_n": len(dd_prefix),
+                "dd_blind_n": len(dd_blind),
+                "dd_blind_dialogues": len(uniq_dids),
+                "records": records,
+                "paired_stats": paired_rows,
+            },
+            f,
+            indent=2,
+        )
+
+    manifest = {}
+    for p in sorted(RESULTS_DIR.glob("*")):
+        if p.is_file() and p.name != "manifest_sha256.json":
+            manifest[p.name] = {"bytes": p.stat().st_size, "sha256": hashlib.sha256(p.read_bytes()).hexdigest()}
+    (RESULTS_DIR / "manifest_sha256.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    print(f"\nJ50 GPU FACTORIAL COMPLETE: {len(records)} runs, {len(manifest)} files in manifest_sha256.json", flush=True)
 
 
 def main() -> None:

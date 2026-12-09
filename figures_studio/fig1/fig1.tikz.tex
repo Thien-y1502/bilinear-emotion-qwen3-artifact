@@ -112,8 +112,9 @@
 \draw[oarr, oiOrange] (outFork) |- (emo.west);
 \draw[oarr, oiPink]   (outFork) |- (trn.west);
 
-% Note banner cleanly inside bottom of outer frame
-\node[font=\rmfamily\fontsize{8.9}{10.4}\selectfont, text=oiSlate, align=center] (note) at ($(inter.south) + (-1.3cm, -0.75cm)$)
+% Note banner cleanly centered across full diagram width with generous vertical padding
+\coordinate (midFull) at ($(ctx.west)!0.5!(emo.east)$);
+\node[font=\rmfamily\fontsize{8.9}{10.4}\selectfont, text=oiSlate, align=center] (note) at (midFull |- {$(cur.south) + (0, -0.82cm)$})
   {Additive control replaces the interaction stage with $h_t^{\mathrm{A}} = a_t + b_t$; shared Qwen3+LoRA backbone, training rows, and exclusion of gold $y_{t-1}$ remain identical.};
 
 \node[hdr, text=oiBlue] (Tmain) at ($(ctx.north west) + (0, 0.42cm)$)

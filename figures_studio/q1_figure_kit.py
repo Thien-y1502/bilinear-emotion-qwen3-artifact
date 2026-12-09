@@ -14,10 +14,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import matplotlib
 matplotlib.use("Agg")
@@ -113,6 +114,7 @@ def apply_style(
         "pdf.fonttype": 42,
         "ps.fonttype": 42,
         "svg.fonttype": "none",  # keep live editable <text> nodes in SVG
+        "axes.unicode_minus": True,
     }
     plt.rcParams.update(rc)
     return p
@@ -124,6 +126,337 @@ def style_axes(ax, grid: str = "major") -> None:
     ax.spines["right"].set_visible(False)
     if grid:
         ax.grid(True, which=grid, linestyle=":", linewidth=0.65, alpha=0.45)
+
+
+def _max_axes_top_fig_frac(fig) -> float:
+    """Measure the highest top edge (axes spines + visible titles) in figure coordinates."""
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    fig_h = max(1.0, float(fig.bbox.height))
+    max_y1 = 0.0
+    for ax in fig.axes:
+        try:
+            ab = ax.get_window_extent(renderer)
+            max_y1 = max(max_y1, float(ab.y1) / fig_h)
+        except Exception:
+            pass
+        for t_attr in ("title", "_left_title", "_right_title"):
+            t_obj = getattr(ax, t_attr, None)
+            if t_obj is not None and t_obj.get_text():
+                try:
+                    tb = t_obj.get_window_extent(renderer)
+                    max_y1 = max(max_y1, float(tb.y1) / fig_h)
+                except Exception:
+                    pass
+    sup = getattr(fig, "_suptitle", None)
+    if sup is not None and sup.get_text():
+        try:
+            sb = sup.get_window_extent(renderer)
+            max_y1 = max(max_y1, float(sb.y1) / fig_h)
+        except Exception:
+            pass
+    return max_y1 if max_y1 > 0.0 else 0.90
+
+
+def place_top_legend(
+    fig,
+    handles: Optional[Sequence] = None,
+    labels: Optional[Sequence[str]] = None,
+    ncol: Optional[int] = None,
+    y: float = 1.01,
+    fontsize: float = 9.2,
+    frameon: bool = True,
+    edgecolor: str = "#CCCCCC",
+    facecolor: str = "white",
+    top_margin: Optional[float] = None,
+    **kwargs,
+):
+    """Place a single compact horizontal legend bar OUTSIDE ABOVE all subplot panels.
+
+    Automatically collects deduplicated handles/labels across `fig.axes` when
+    `handles`/`labels` are omitted, measures rendered subplot/title top edges,
+    and anchors the legend cleanly ~3.5-4.5% above titles (zero 20-30% chasm,
+    zero title collision).
+    """
+    if handles is None or labels is None:
+        seen: Dict[str, object] = {}
+        for ax in fig.axes:
+            ax_h, ax_l = ax.get_legend_handles_labels()
+            for h, l in zip(ax_h, ax_l):
+                if not l or str(l).startswith("_"):
+                    continue
+                if l not in seen:
+                    seen[l] = h
+        handles = list(seen.values())
+        labels = list(seen.keys())
+    else:
+        handles = list(handles)
+        labels = list(labels)
+
+    if not handles or not labels:
+        return None
+
+    fontsize = max(9.0, float(fontsize))
+    if ncol is None:
+        max_len = max(len(str(lb)) for lb in labels)
+        max_cols = 3 if max_len > 26 else 4
+        ncol = min(len(labels), max_cols)
+    ncol = max(1, int(ncol))
+
+    eng = fig.get_layout_engine() if hasattr(fig, "get_layout_engine") else None
+    eng_name = type(eng).__name__ if eng is not None else ""
+    if top_margin is not None:
+        tm = float(top_margin)
+        if eng_name == "ConstrainedLayoutEngine" and hasattr(eng, "set"):
+            eng.set(rect=(0.0, 0.0, 1.0, tm))
+        elif not (hasattr(fig, "get_constrained_layout") and fig.get_constrained_layout()):
+            fig.subplots_adjust(top=tm)
+    else:
+        # Keep full vertical canvas so constrained_layout does not create a dead gap
+        if eng_name == "ConstrainedLayoutEngine" and hasattr(eng, "set"):
+            eng.set(rect=(0.0, 0.0, 1.0, 0.98))
+
+    title_top = _max_axes_top_fig_frac(fig)
+    # Place legend tightly 3-4% above measured title/spine top (respecting explicit low y if given)
+    y_req = float(y)
+    if top_margin is None:
+        y_anchor = max(title_top + 0.025, min(y_req, title_top + 0.040))
+    else:
+        y_anchor = max(title_top + 0.020, y_req)
+
+    leg_kwargs = {
+        "loc": "lower center",
+        "bbox_to_anchor": (0.5, y_anchor),
+        "ncol": ncol,
+        "frameon": frameon,
+        "fontsize": fontsize,
+        "edgecolor": edgecolor,
+        "facecolor": facecolor,
+        "framealpha": kwargs.pop("framealpha", 0.96),
+        "columnspacing": kwargs.pop("columnspacing", 1.2),
+        "handlelength": kwargs.pop("handlelength", 2.0),
+        "borderpad": kwargs.pop("borderpad", 0.42),
+    }
+    leg_kwargs.update(kwargs)
+    return fig.legend(handles, labels, **leg_kwargs)
+
+
+def place_panel_top_legend(
+    ax,
+    handles: Optional[Sequence] = None,
+    labels: Optional[Sequence[str]] = None,
+    ncol: Optional[int] = None,
+    fontsize: float = 8.8,
+    pad: float = 6.0,
+    title_above: bool = False,
+    frameon: bool = True,
+    edgecolor: str = "#CCCCCC",
+    facecolor: str = "white",
+    **kwargs,
+):
+    """Place a compact horizontal legend tightly above ONE specific subplot `ax`.
+
+    Use whenever multi-panel figures have distinct series/colors per panel so panels
+    never share conflicting swatches and never collide with `(a)/(b)/(c)` panel titles.
+    """
+    if handles is None or labels is None:
+        ax_h, ax_l = ax.get_legend_handles_labels()
+        seen: Dict[str, object] = {}
+        for h, l in zip(ax_h, ax_l):
+            if not l or str(l).startswith("_"):
+                continue
+            if l not in seen:
+                seen[l] = h
+        handles = list(seen.values())
+        labels = list(seen.keys())
+    else:
+        handles = list(handles)
+        labels = list(labels)
+
+    if not handles or not labels:
+        return None
+
+    fontsize = max(8.5, float(fontsize))
+    if ncol is None:
+        max_len = max(len(str(lb)) for lb in labels)
+        max_cols = 2 if max_len > 24 else 3
+        ncol = min(len(labels), max_cols)
+    ncol = max(1, int(ncol))
+
+    fig = ax.figure
+    leg_kwargs = {
+        "loc": "lower center",
+        "ncol": ncol,
+        "frameon": frameon,
+        "fontsize": fontsize,
+        "edgecolor": edgecolor,
+        "facecolor": facecolor,
+        "framealpha": kwargs.pop("framealpha", 0.96),
+        "columnspacing": kwargs.pop("columnspacing", 1.0),
+        "handlelength": kwargs.pop("handlelength", 1.8),
+        "borderpad": kwargs.pop("borderpad", 0.38),
+    }
+    leg_kwargs.update(kwargs)
+
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    ax_bbox = ax.get_window_extent(renderer)
+    ax_h_px = max(1.0, float(ax_bbox.height))
+    pad_px = float(pad) * float(fig.dpi) / 72.0
+
+    if title_above:
+        leg = ax.legend(handles, labels, bbox_to_anchor=(0.5, 1.02), **leg_kwargs)
+        fig.canvas.draw()
+        renderer = fig.canvas.get_renderer()
+        leg_bbox = leg.get_window_extent(renderer)
+        needed_pad_pt = (float(leg_bbox.y1 - ax_bbox.y1) * 72.0 / float(fig.dpi)) + float(pad)
+        for t_attr in ("title", "_left_title", "_right_title"):
+            t_obj = getattr(ax, t_attr, None)
+            if t_obj is not None and t_obj.get_text():
+                loc = "center" if t_attr == "title" else ("left" if t_attr == "_left_title" else "right")
+                ax.set_title(t_obj.get_text(), loc=loc, pad=max(6.0, needed_pad_pt))
+        return leg
+
+    # Default (title_above=False): measure existing title height and place legend cleanly above title
+    max_title_y1 = float(ax_bbox.y1)
+    for t_attr in ("title", "_left_title", "_right_title"):
+        t_obj = getattr(ax, t_attr, None)
+        if t_obj is not None and t_obj.get_text():
+            try:
+                tb = t_obj.get_window_extent(renderer)
+                max_title_y1 = max(max_title_y1, float(tb.y1))
+            except Exception:
+                pass
+    y_ax = max(1.02, 1.0 + (max_title_y1 - float(ax_bbox.y1) + pad_px) / ax_h_px)
+    return ax.legend(handles, labels, bbox_to_anchor=(0.5, y_ax), **leg_kwargs)
+
+
+def add_clean_lateral_callout(
+    ax,
+    xy: Tuple[float, float],
+    xytext: Tuple[float, float],
+    text: str,
+    color: str = OI["blue"],
+    side: str = "left",
+    shrinkB: float = 5.0,
+    fontsize: float = 9.0,
+    **kwargs,
+):
+    """Add a clean straight-arrow callout placed strictly in verified empty whitespace.
+
+    GUARDRAILS:
+    1. Place callout boxes ONLY in verified empty whitespace — NEVER over curves, bars,
+       markers, error bars, spines, or reference lines.
+    2. NEVER use `connectionstyle="angle..."` short-drop elbows that twist arrowheads
+       sideways or upright, and NEVER route vertical arrows along error bars.
+    3. Default straight `connectionstyle="arc3,rad=0"` with `shrinkB >= 5` keeps
+       arrowheads clear of markers and error-bar caps.
+    """
+    if side not in ("left", "right"):
+        raise ValueError("side must be 'left' or 'right'")
+
+    fontsize = max(9.0, float(fontsize))
+    ha = kwargs.pop("ha", "right" if side == "left" else "left")
+    va = kwargs.pop("va", "center")
+    bold = kwargs.pop("bold", True)
+    shrinkA = kwargs.pop("shrinkA", 2.0)
+    bbox = kwargs.pop(
+        "bbox",
+        dict(boxstyle="round,pad=0.25", facecolor="white", edgecolor=color, lw=0.80, alpha=0.92),
+    )
+    arrowprops = kwargs.pop(
+        "arrowprops",
+        dict(
+            arrowstyle="-|>",
+            color=color,
+            lw=1.15,
+            shrinkA=shrinkA,
+            shrinkB=float(shrinkB),
+            connectionstyle="arc3,rad=0",
+        ),
+    )
+
+    return ax.annotate(
+        text,
+        xy=xy,
+        xytext=xytext,
+        fontsize=fontsize,
+        fontweight="bold" if bold else "normal",
+        color=color,
+        ha=ha,
+        va=va,
+        bbox=bbox,
+        arrowprops=arrowprops,
+        zorder=kwargs.pop("zorder", 10),
+        **kwargs,
+    )
+
+
+def format_sci_tex(val: float, sig: int = 2) -> str:
+    """Format a numeric scalar into LaTeX scientific notation ($a \\times 10^{-k}$), never e-04."""
+    v = float(val)
+    if v == 0.0:
+        return "$0$"
+    sign = "\u2212" if v < 0 else ""
+    av = abs(v)
+    exp = math.floor(math.log10(av))
+    mant = av / (10.0 ** exp)
+    mant_rounded = round(mant, max(0, int(sig)))
+    if mant_rounded >= 10.0:
+        mant_rounded /= 10.0
+        exp += 1
+    if exp == 0:
+        return f"${sign}{mant_rounded:.{sig}g}$"
+    if abs(mant_rounded - 1.0) < 10.0 ** (-sig):
+        return f"${sign}10^{{{exp}}}$"
+    fmt_m = f"{mant_rounded:.{sig}f}".rstrip("0").rstrip(".")
+    return f"${sign}{fmt_m} \\times 10^{{{exp}}}$"
+
+
+def ensure_unicode_minus(fig_or_ax=None) -> None:
+    """Enforce axes.unicode_minus=True and normalize -0 / -0.0 tick labels to '0'."""
+    plt.rcParams["axes.unicode_minus"] = True
+    if fig_or_ax is None:
+        return
+    axes_list = fig_or_ax.axes if hasattr(fig_or_ax, "axes") else [fig_or_ax]
+    for ax in axes_list:
+        for setter, getter in (
+            (ax.set_xticklabels, ax.get_xticklabels),
+            (ax.set_yticklabels, ax.get_yticklabels),
+        ):
+            labels = getter()
+            texts = [lb.get_text() for lb in labels]
+            if not any(texts):
+                continue
+            changed = False
+            new_texts = []
+            for t in texts:
+                if re.fullmatch(r"[-\u2212]0+(?:\.0+)?", t.strip()):
+                    new_texts.append("0")
+                    changed = True
+                else:
+                    new_texts.append(t)
+            if changed:
+                setter(new_texts)
+
+
+def clean_axis_text(s: str) -> str:
+    """Normalize ASCII double hyphens, scientific e-notation, and minus signs outside $...$."""
+    parts = re.split(r"(\$[^$]*\$)", str(s))
+    out: List[str] = []
+    for idx, part in enumerate(parts):
+        if idx % 2 == 1:
+            out.append(part)
+            continue
+        txt = re.sub(r"(?<=[A-Za-z0-9])--(?=[A-Za-z0-9])", "\u2013", part)
+        txt = re.sub(
+            r"(?<![A-Za-z_])(-?\d+(?:\.\d+)?)\s*[eE]\s*([+-]?\d+)\b",
+            lambda m: format_sci_tex(float(f"{m.group(1)}e{m.group(2)}")),
+            txt,
+        )
+        txt = re.sub(r"(^|[\s(\[,=])-(\d)", lambda m: f"{m.group(1)}\u2212{m.group(2)}", txt)
+        out.append(txt)
+    return "".join(out)
 
 
 def ortho_callout(

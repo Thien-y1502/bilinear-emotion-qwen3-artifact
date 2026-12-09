@@ -16,15 +16,19 @@ def read_csv(path):
         return list(csv.DictReader(f))
 
 
+def fmt_s(v):
+    return f"+{v:.4f}" if v >= 0 else f"\u2212{abs(v):.4f}"
+
+
 def main():
     apply_style(preset="ieee_journal")
     seed_rows = read_csv(ROOT / "experiments" / "results" / "paired_seed_metrics.csv")
     sum_rows = read_csv(ROOT / "experiments" / "results" / "paired_seed_summary.csv")
 
-    fig = plt.figure(figsize=(7.15, 3.70))
-    gs_left = gridspec.GridSpec(2, 2, wspace=0.40, hspace=0.56,
-                                left=0.075, right=0.47, top=0.88, bottom=0.15)
-    gs_right = gridspec.GridSpec(1, 1, left=0.615, right=0.985, top=0.88, bottom=0.15)
+    fig = plt.figure(figsize=(7.35, 3.85))
+    gs_left = gridspec.GridSpec(2, 2, wspace=0.45, hspace=0.56,
+                                left=0.075, right=0.46, top=0.88, bottom=0.19)
+    gs_right = gridspec.GridSpec(1, 1, left=0.59, right=0.985, top=0.88, bottom=0.19)
 
     seeds = [r["seed"] for r in seed_rows]
     x = list(range(len(seeds)))
@@ -45,8 +49,10 @@ def main():
         ax.tick_params(axis="y", labelsize=8.6)
         ax.set_title(title, fontsize=9.1, fontweight="bold", pad=5)
         if c_idx == 0:
-            ax.set_ylabel("Bil. - Add.", fontsize=8.8)
+            ax.set_ylabel("Bil. \u2212 Add.", fontsize=8.8)
         style_axes(ax, grid="major")
+
+    fig.text(0.268, 0.025, "Training seed", ha="center", va="bottom", fontsize=9.2)
 
     # Right full-height panel (e): Descriptive 95% Student-t intervals
     ax_e = fig.add_subplot(gs_right[0, 0])
@@ -64,13 +70,13 @@ def main():
             elinewidth=1.5, capsize=3.5, markersize=5.8, zorder=4
         )
         ax_e.text(
-            max(hi, 0.0) + 0.005, i, f"{d:+.4f} [{lo:+.4f}, {hi:+.4f}] ({r['positive_seeds']})",
-            ha="left", va="center", fontsize=8.6, color=col, fontweight="bold"
+            max(hi, 0.0) + 0.005, i, f"{fmt_s(d)} [{fmt_s(lo)}, {fmt_s(hi)}] ({r['positive_seeds']})",
+            ha="left", va="center", fontsize=8.5, color=col, fontweight="bold"
         )
 
     ax_e.set_yticks(range(len(sum_rev)))
     ax_e.set_yticklabels([r["metric"] for r in sum_rev], fontsize=8.8)
-    ax_e.set_xlim(-0.042, 0.215)
+    ax_e.set_xlim(-0.045, 0.258)
     ax_e.set_ylim(-0.55, 3.55)
     ax_e.set_xlabel("Mean paired margin & 95% Student-$t$ CI", fontsize=9.0)
     ax_e.set_title("(e) Summary 95% Seed Intervals", fontsize=9.4, fontweight="bold", pad=7)

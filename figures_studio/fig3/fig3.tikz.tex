@@ -77,20 +77,22 @@
   ($8$ paired training seeds)
 };
 
-% Orthogonal split from feat -> 4 losses
+% Clean neutral slate trunk fan-out -> dedicated colored horizontal entry stubs
 \coordinate (fSplit) at ($(feat.east) + (0.65cm, 0)$);
 \draw[line width=1.15pt, oiSlate] (feat.east) -- (fSplit);
-\draw[oarr, oiBlue]  (fSplit) |- (lce.west);
-\draw[oarr, oiGreen] (fSplit) |- (lsh.west);
-\draw[oarr, oiGold]  (fSplit) |- (lsc.west);
-\draw[oarr, oiPink]  (fSplit) |- (lda.west);
+\draw[line width=1.15pt, oiSlate] (fSplit |- lce.west) -- (fSplit |- lda.west);
+\draw[oarr, oiBlue]  (fSplit |- lce.west) -- (lce.west);
+\draw[oarr, oiGreen] (fSplit |- lsh.west) -- (lsh.west);
+\draw[oarr, oiGold]  (fSplit |- lsc.west) -- (lsc.west);
+\draw[oarr, oiPink]  (fSplit |- lda.west) -- (lda.west);
 
-% Orthogonal join from 4 losses -> selector
+% Clean colored horizontal stubs -> neutral slate collector spine -> single orange arrow to selector
 \coordinate (lJoin) at ($(lce.east) + (0.65cm, 0)$);
-\draw[line width=1.15pt, oiBlue,  rounded corners=3pt] (lce.east) -- (lJoin) |- (sel.west);
-\draw[line width=1.15pt, oiGreen, rounded corners=3pt] (lsh.east) -| (lJoin);
-\draw[line width=1.15pt, oiGold,  rounded corners=3pt] (lsc.east) -| (lJoin);
-\draw[line width=1.15pt, oiPink,  rounded corners=3pt] (lda.east) -| (lJoin);
+\draw[line width=1.15pt, oiBlue]  (lce.east) -- (lJoin |- lce.east);
+\draw[line width=1.15pt, oiGreen] (lsh.east) -- (lJoin |- lsh.east);
+\draw[line width=1.15pt, oiGold]  (lsc.east) -- (lJoin |- lsc.east);
+\draw[line width=1.15pt, oiPink]  (lda.east) -- (lJoin |- lda.east);
+\draw[line width=1.15pt, oiSlate] (lJoin |- lce.east) -- (lJoin |- lda.east);
 \draw[oarr, oiOrange] (lJoin |- sel.west) -- (sel.west);
 
 \draw[oarr, oiOrange] (sel.south) -- (eval.north);
