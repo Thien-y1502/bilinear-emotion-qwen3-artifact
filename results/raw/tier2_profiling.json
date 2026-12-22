@@ -1,0 +1,159 @@
+{
+  "gpu": "NVIDIA RTX A2000 8GB Laptop GPU",
+  "records": [
+    {
+      "backbone": "qwen3",
+      "model": "additive_128",
+      "head_params": 267528,
+      "head_latency_ms_per_turn": 1.26334,
+      "head_peak_vram_mb": 27.67,
+      "e2e_latency_ms_per_turn": 303.2782,
+      "e2e_peak_vram_mb": 1164.05,
+      "head_measured_turns": 1000,
+      "e2e_measured_turns": 200
+    },
+    {
+      "backbone": "qwen3",
+      "model": "concat_288_nomult",
+      "head_params": 277103,
+      "head_latency_ms_per_turn": 1.72307,
+      "head_peak_vram_mb": 27.71,
+      "e2e_latency_ms_per_turn": 298.6455,
+      "e2e_peak_vram_mb": 1164.09,
+      "head_measured_turns": 1000,
+      "e2e_measured_turns": 200
+    },
+    {
+      "backbone": "qwen3",
+      "model": "bilinear_nogate",
+      "head_params": 277583,
+      "head_latency_ms_per_turn": 2.48479,
+      "head_peak_vram_mb": 27.72,
+      "e2e_latency_ms_per_turn": 310.1859,
+      "e2e_peak_vram_mb": 1164.09,
+      "head_measured_turns": 1000,
+      "e2e_measured_turns": 200
+    },
+    {
+      "backbone": "qwen3",
+      "model": "bilinear_gated",
+      "head_params": 285807,
+      "head_latency_ms_per_turn": 2.63908,
+      "head_peak_vram_mb": 27.75,
+      "e2e_latency_ms_per_turn": 308.1014,
+      "e2e_peak_vram_mb": 1164.12,
+      "head_measured_turns": 1000,
+      "e2e_measured_turns": 200
+    },
+    {
+      "backbone": "qwen3",
+      "model": "dsa_bilinear",
+      "head_params": 294063,
+      "head_latency_ms_per_turn": 3.82821,
+      "head_peak_vram_mb": 27.79,
+      "e2e_latency_ms_per_turn": 304.4841,
+      "e2e_peak_vram_mb": 1164.15,
+      "head_measured_turns": 1000,
+      "e2e_measured_turns": 200
+    },
+    {
+      "backbone": "qwen3",
+      "model": "bigru_context",
+      "head_params": 293103,
+      "head_latency_ms_per_turn": 5.71823,
+      "head_peak_vram_mb": 60.4,
+      "e2e_latency_ms_per_turn": 160.2239,
+      "e2e_peak_vram_mb": 1191.32,
+      "head_measured_turns": 1000,
+      "e2e_measured_turns": 200
+    },
+    {
+      "backbone": "qwen3",
+      "model": "graphattn_context",
+      "head_params": 276975,
+      "head_latency_ms_per_turn": 8.42041,
+      "head_peak_vram_mb": 27.85,
+      "e2e_latency_ms_per_turn": 159.1593,
+      "e2e_peak_vram_mb": 1162.23,
+      "head_measured_turns": 1000,
+      "e2e_measured_turns": 200
+    },
+    {
+      "backbone": "roberta",
+      "model": "additive_128",
+      "head_params": 200968,
+      "head_latency_ms_per_turn": 1.27935,
+      "head_peak_vram_mb": 24.87,
+      "e2e_latency_ms_per_turn": 77.515,
+      "e2e_peak_vram_mb": 266.7,
+      "head_measured_turns": 1000,
+      "e2e_measured_turns": 200
+    },
+    {
+      "backbone": "roberta",
+      "model": "concat_288_nomult",
+      "head_params": 210543,
+      "head_latency_ms_per_turn": 1.62669,
+      "head_peak_vram_mb": 24.91,
+      "e2e_latency_ms_per_turn": 78.5937,
+      "e2e_peak_vram_mb": 266.73,
+      "head_measured_turns": 1000,
+      "e2e_measured_turns": 200
+    },
+    {
+      "backbone": "roberta",
+      "model": "bilinear_nogate",
+      "head_params": 211023,
+      "head_latency_ms_per_turn": 2.44685,
+      "head_peak_vram_mb": 24.91,
+      "e2e_latency_ms_per_turn": 83.6943,
+      "e2e_peak_vram_mb": 266.74,
+      "head_measured_turns": 1000,
+      "e2e_measured_turns": 200
+    },
+    {
+      "backbone": "roberta",
+      "model": "bilinear_gated",
+      "head_params": 219247,
+      "head_latency_ms_per_turn": 2.6451,
+      "head_peak_vram_mb": 24.95,
+      "e2e_latency_ms_per_turn": 85.1669,
+      "e2e_peak_vram_mb": 266.77,
+      "head_measured_turns": 1000,
+      "e2e_measured_turns": 200
+    },
+    {
+      "backbone": "roberta",
+      "model": "dsa_bilinear",
+      "head_params": 227503,
+      "head_latency_ms_per_turn": 3.79828,
+      "head_peak_vram_mb": 24.98,
+      "e2e_latency_ms_per_turn": 87.8823,
+      "e2e_peak_vram_mb": 266.8,
+      "head_measured_turns": 1000,
+      "e2e_measured_turns": 200
+    },
+    {
+      "backbone": "roberta",
+      "model": "bigru_context",
+      "head_params": 259823,
+      "head_latency_ms_per_turn": 5.26362,
+      "head_peak_vram_mb": 57.72,
+      "e2e_latency_ms_per_turn": 47.508,
+      "e2e_peak_vram_mb": 296.38,
+      "head_measured_turns": 1000,
+      "e2e_measured_turns": 200
+    },
+    {
+      "backbone": "roberta",
+      "model": "graphattn_context",
+      "head_params": 243695,
+      "head_latency_ms_per_turn": 7.58104,
+      "head_peak_vram_mb": 25.16,
+      "e2e_latency_ms_per_turn": 49.246,
+      "e2e_peak_vram_mb": 265.37,
+      "head_measured_turns": 1000,
+      "e2e_measured_turns": 200
+    }
+  ]
+}

@@ -1,13 +1,16 @@
 {
-  "title": "Disentangling Width, Low-Rank Bilinear Interaction, and Gating for Target-Adapted Conversational Emotion and Transition Recognition: Reproducibility Code, Benchmark Data, and Vector Figures (v1.0.0)",
-  "description": "Reproducible 8-seed metrics, 4-arm RTX A2000 GPU factorial runs (Qwen3-0.6B LoRA), and V2 vector figures for conversational emotion and transition recognition.",
+  "title": "Dual Symmetric-Antisymmetric Bilinear Interaction for Cross-Corpus Conversational Emotion and Transition Recognition: Reproducibility Code, Multi-Corpus Tables, and Vector Figures (v2.0.0)",
+  "description": "Official reproducibility artifact for DSA-Bilinear across four conversational emotion benchmarks (MELD, DailyDialog, EmoryNLP, EmotionLines-Friends, EmotionLines-EmotionPush), two LoRA-adapted encoders (Qwen3-0.6B and RoBERTa-base), three evaluation protocols, dialogue-clustered bootstrap confidence intervals, and pure-vector publication figures.",
   "upload_type": "software",
   "access_right": "open",
   "license": "MIT",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "keywords": [
-    "reproducibility",
-    "scientific-computing"
+    "conversational emotion recognition",
+    "emotion transition",
+    "bilinear interaction",
+    "domain adaptation",
+    "reproducibility"
   ],
   "creators": [
     {

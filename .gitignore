@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.venv*/
+.pytest_cache/
+.ipynb_checkpoints/
+data/
+results/cache_features/
+results/raw/preds/
+results/raw/meld_ckpts/
+results/raw/runs_tier2/
+results/raw/runs_tier3/
+*.pt
+*.pth
+*.safetensors
+*.bin
+.env

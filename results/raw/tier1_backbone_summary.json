@@ -1,0 +1,760 @@
+{
+  "gpu": "NVIDIA RTX A2000 8GB Laptop GPU",
+  "autocast_dtype": "bfloat16",
+  "total_elapsed_s": 16479.02,
+  "runs": {
+    "qwen3_meld": {
+      "train": {
+        "backbone": "qwen3",
+        "corpus": "meld",
+        "epochs": 3,
+        "batch_size": 16,
+        "grad_accum": 2,
+        "train_valid_turns": 9989,
+        "dev_valid_turns": 1109,
+        "lora_trainable_params": 1146880,
+        "best_epoch": 2,
+        "best_dev_weighted_f1": 0.611633,
+        "peak_vram_mb": 10838.21,
+        "train_elapsed_s": 968.04,
+        "epoch_history": [
+          {
+            "epoch": 1,
+            "train_loss": 1.63824,
+            "dev_macro_f1": 0.41563,
+            "dev_weighted_f1": 0.58462,
+            "dev_accuracy": 0.60234,
+            "elapsed_s": 322.42
+          },
+          {
+            "epoch": 2,
+            "train_loss": 1.34842,
+            "dev_macro_f1": 0.44561,
+            "dev_weighted_f1": 0.61163,
+            "dev_accuracy": 0.62669,
+            "elapsed_s": 322.63
+          },
+          {
+            "epoch": 3,
+            "train_loss": 1.19385,
+            "dev_macro_f1": 0.46194,
+            "dev_weighted_f1": 0.60855,
+            "dev_accuracy": 0.61497,
+            "elapsed_s": 322.98
+          }
+        ]
+      },
+      "extract": [
+        {
+          "path": "results/cache_features/qwen3_meld/train.npz",
+          "status": "extracted",
+          "turns": 9989,
+          "elapsed_s": 111.61
+        },
+        {
+          "path": "results/cache_features/qwen3_meld/dev.npz",
+          "status": "extracted",
+          "turns": 1109,
+          "elapsed_s": 12.36
+        },
+        {
+          "path": "results/cache_features/qwen3_meld/test.npz",
+          "status": "extracted",
+          "turns": 2610,
+          "elapsed_s": 28.75
+        }
+      ]
+    },
+    "qwen3_dailydialog": {
+      "train": {
+        "backbone": "qwen3",
+        "corpus": "dailydialog",
+        "epochs": 2,
+        "batch_size": 16,
+        "grad_accum": 2,
+        "train_valid_turns": 87170,
+        "dev_valid_turns": 8069,
+        "lora_trainable_params": 1146880,
+        "best_epoch": 1,
+        "best_dev_weighted_f1": 0.905143,
+        "peak_vram_mb": 10838.21,
+        "train_elapsed_s": 5764.4,
+        "epoch_history": [
+          {
+            "epoch": 1,
+            "train_loss": 1.75044,
+            "dev_macro_f1": 0.41775,
+            "dev_weighted_f1": 0.90514,
+            "dev_accuracy": 0.90643,
+            "elapsed_s": 2855.11
+          },
+          {
+            "epoch": 2,
+            "train_loss": 1.59938,
+            "dev_macro_f1": 0.44973,
+            "dev_weighted_f1": 0.89237,
+            "dev_accuracy": 0.8814,
+            "elapsed_s": 2909.28
+          }
+        ]
+      },
+      "extract": [
+        {
+          "path": "results/cache_features/qwen3_dailydialog/train.npz",
+          "status": "extracted",
+          "turns": 87170,
+          "elapsed_s": 1002.62
+        },
+        {
+          "path": "results/cache_features/qwen3_dailydialog/dev.npz",
+          "status": "extracted",
+          "turns": 8069,
+          "elapsed_s": 94.75
+        },
+        {
+          "path": "results/cache_features/qwen3_dailydialog/test.npz",
+          "status": "extracted",
+          "turns": 7740,
+          "elapsed_s": 90.14
+        }
+      ]
+    },
+    "qwen3_emorynlp": {
+      "train": {
+        "backbone": "qwen3",
+        "corpus": "emorynlp",
+        "epochs": 3,
+        "batch_size": 16,
+        "grad_accum": 2,
+        "train_valid_turns": 9934,
+        "dev_valid_turns": 1344,
+        "lora_trainable_params": 1146880,
+        "best_epoch": 2,
+        "best_dev_weighted_f1": 0.386481,
+        "peak_vram_mb": 10838.21,
+        "train_elapsed_s": 1248.97,
+        "epoch_history": [
+          {
+            "epoch": 1,
+            "train_loss": 1.88086,
+            "dev_macro_f1": 0.28646,
+            "dev_weighted_f1": 0.36534,
+            "dev_accuracy": 0.41741,
+            "elapsed_s": 442.57
+          },
+          {
+            "epoch": 2,
+            "train_loss": 1.65301,
+            "dev_macro_f1": 0.32479,
+            "dev_weighted_f1": 0.38648,
+            "dev_accuracy": 0.40699,
+            "elapsed_s": 403.05
+          },
+          {
+            "epoch": 3,
+            "train_loss": 1.5188,
+            "dev_macro_f1": 0.3191,
+            "dev_weighted_f1": 0.37847,
+            "dev_accuracy": 0.39583,
+            "elapsed_s": 403.32
+          }
+        ]
+      },
+      "extract": [
+        {
+          "path": "results/cache_features/qwen3_emorynlp/train.npz",
+          "status": "extracted",
+          "turns": 9934,
+          "elapsed_s": 144.49
+        },
+        {
+          "path": "results/cache_features/qwen3_emorynlp/dev.npz",
+          "status": "extracted",
+          "turns": 1344,
+          "elapsed_s": 18.91
+        },
+        {
+          "path": "results/cache_features/qwen3_emorynlp/test.npz",
+          "status": "extracted",
+          "turns": 1328,
+          "elapsed_s": 19.21
+        }
+      ]
+    },
+    "qwen3_friends": {
+      "train": {
+        "backbone": "qwen3",
+        "corpus": "friends",
+        "epochs": 3,
+        "batch_size": 16,
+        "grad_accum": 2,
+        "train_valid_turns": 8544,
+        "dev_valid_turns": 964,
+        "lora_trainable_params": 1146880,
+        "best_epoch": 2,
+        "best_dev_weighted_f1": 0.726558,
+        "peak_vram_mb": 10019.15,
+        "train_elapsed_s": 895.19,
+        "epoch_history": [
+          {
+            "epoch": 1,
+            "train_loss": 1.52299,
+            "dev_macro_f1": 0.53227,
+            "dev_weighted_f1": 0.70627,
+            "dev_accuracy": 0.70747,
+            "elapsed_s": 292.84
+          },
+          {
+            "epoch": 2,
+            "train_loss": 1.14482,
+            "dev_macro_f1": 0.56261,
+            "dev_weighted_f1": 0.72656,
+            "dev_accuracy": 0.73237,
+            "elapsed_s": 297.29
+          },
+          {
+            "epoch": 3,
+            "train_loss": 0.9726,
+            "dev_macro_f1": 0.57362,
+            "dev_weighted_f1": 0.72477,
+            "dev_accuracy": 0.72407,
+            "elapsed_s": 305.03
+          }
+        ]
+      },
+      "extract": [
+        {
+          "path": "results/cache_features/qwen3_friends/train.npz",
+          "status": "extracted",
+          "turns": 10561,
+          "elapsed_s": 126.61
+        },
+        {
+          "path": "results/cache_features/qwen3_friends/dev.npz",
+          "status": "extracted",
+          "turns": 1178,
+          "elapsed_s": 14.03
+        },
+        {
+          "path": "results/cache_features/qwen3_friends/test.npz",
+          "status": "extracted",
+          "turns": 2764,
+          "elapsed_s": 32.51
+        }
+      ]
+    },
+    "qwen3_emotionpush": {
+      "train": {
+        "backbone": "qwen3",
+        "corpus": "emotionpush",
+        "epochs": 3,
+        "batch_size": 16,
+        "grad_accum": 2,
+        "train_valid_turns": 9669,
+        "dev_valid_turns": 1081,
+        "lora_trainable_params": 1146880,
+        "best_epoch": 3,
+        "best_dev_weighted_f1": 0.840555,
+        "peak_vram_mb": 10838.21,
+        "train_elapsed_s": 1172.73,
+        "epoch_history": [
+          {
+            "epoch": 1,
+            "train_loss": 1.70325,
+            "dev_macro_f1": 0.49573,
+            "dev_weighted_f1": 0.84041,
+            "dev_accuracy": 0.84736,
+            "elapsed_s": 390.19
+          },
+          {
+            "epoch": 2,
+            "train_loss": 1.3645,
+            "dev_macro_f1": 0.51811,
+            "dev_weighted_f1": 0.83212,
+            "dev_accuracy": 0.82609,
+            "elapsed_s": 390.23
+          },
+          {
+            "epoch": 3,
+            "train_loss": 1.22185,
+            "dev_macro_f1": 0.52346,
+            "dev_weighted_f1": 0.84055,
+            "dev_accuracy": 0.83626,
+            "elapsed_s": 392.29
+          }
+        ]
+      },
+      "extract": [
+        {
+          "path": "results/cache_features/qwen3_emotionpush/train.npz",
+          "status": "extracted",
+          "turns": 10733,
+          "elapsed_s": 150.89
+        },
+        {
+          "path": "results/cache_features/qwen3_emotionpush/dev.npz",
+          "status": "extracted",
+          "turns": 1202,
+          "elapsed_s": 16.94
+        },
+        {
+          "path": "results/cache_features/qwen3_emotionpush/test.npz",
+          "status": "extracted",
+          "turns": 2807,
+          "elapsed_s": 39.96
+        }
+      ]
+    },
+    "qwen3_zeroshot_from_meld": [
+      {
+        "path": "results/cache_features/qwen3_zeroshot_from_meld/dailydialog_train.npz",
+        "status": "extracted",
+        "turns": 87170,
+        "elapsed_s": 1008.3
+      },
+      {
+        "path": "results/cache_features/qwen3_zeroshot_from_meld/dailydialog_dev.npz",
+        "status": "extracted",
+        "turns": 8069,
+        "elapsed_s": 95.85
+      },
+      {
+        "path": "results/cache_features/qwen3_zeroshot_from_meld/dailydialog_test.npz",
+        "status": "extracted",
+        "turns": 7740,
+        "elapsed_s": 91.13
+      },
+      {
+        "path": "results/cache_features/qwen3_zeroshot_from_meld/emorynlp_train.npz",
+        "status": "extracted",
+        "turns": 9934,
+        "elapsed_s": 144.44
+      },
+      {
+        "path": "results/cache_features/qwen3_zeroshot_from_meld/emorynlp_dev.npz",
+        "status": "extracted",
+        "turns": 1344,
+        "elapsed_s": 18.92
+      },
+      {
+        "path": "results/cache_features/qwen3_zeroshot_from_meld/emorynlp_test.npz",
+        "status": "extracted",
+        "turns": 1328,
+        "elapsed_s": 19.35
+      },
+      {
+        "path": "results/cache_features/qwen3_zeroshot_from_meld/friends_train.npz",
+        "status": "extracted",
+        "turns": 10561,
+        "elapsed_s": 129.39
+      },
+      {
+        "path": "results/cache_features/qwen3_zeroshot_from_meld/friends_dev.npz",
+        "status": "extracted",
+        "turns": 1178,
+        "elapsed_s": 14.29
+      },
+      {
+        "path": "results/cache_features/qwen3_zeroshot_from_meld/friends_test.npz",
+        "status": "extracted",
+        "turns": 2764,
+        "elapsed_s": 33.14
+      },
+      {
+        "path": "results/cache_features/qwen3_zeroshot_from_meld/emotionpush_train.npz",
+        "status": "extracted",
+        "turns": 10733,
+        "elapsed_s": 153.53
+      },
+      {
+        "path": "results/cache_features/qwen3_zeroshot_from_meld/emotionpush_dev.npz",
+        "status": "extracted",
+        "turns": 1202,
+        "elapsed_s": 17.18
+      },
+      {
+        "path": "results/cache_features/qwen3_zeroshot_from_meld/emotionpush_test.npz",
+        "status": "extracted",
+        "turns": 2807,
+        "elapsed_s": 40.82
+      }
+    ],
+    "roberta_meld": {
+      "train": {
+        "backbone": "roberta",
+        "corpus": "meld",
+        "epochs": 3,
+        "batch_size": 64,
+        "grad_accum": 1,
+        "train_valid_turns": 9989,
+        "dev_valid_turns": 1109,
+        "lora_trainable_params": 294912,
+        "best_epoch": 3,
+        "best_dev_weighted_f1": 0.579552,
+        "peak_vram_mb": 3891.69,
+        "train_elapsed_s": 246.57,
+        "epoch_history": [
+          {
+            "epoch": 1,
+            "train_loss": 1.83163,
+            "dev_macro_f1": 0.3585,
+            "dev_weighted_f1": 0.54407,
+            "dev_accuracy": 0.57439,
+            "elapsed_s": 82.23
+          },
+          {
+            "epoch": 2,
+            "train_loss": 1.53209,
+            "dev_macro_f1": 0.38623,
+            "dev_weighted_f1": 0.57258,
+            "dev_accuracy": 0.59784,
+            "elapsed_s": 82.24
+          },
+          {
+            "epoch": 3,
+            "train_loss": 1.4758,
+            "dev_macro_f1": 0.39391,
+            "dev_weighted_f1": 0.57955,
+            "dev_accuracy": 0.59964,
+            "elapsed_s": 82.08
+          }
+        ]
+      },
+      "extract": [
+        {
+          "path": "results/cache_features/roberta_meld/train.npz",
+          "status": "extracted",
+          "turns": 9989,
+          "elapsed_s": 19.91
+        },
+        {
+          "path": "results/cache_features/roberta_meld/dev.npz",
+          "status": "extracted",
+          "turns": 1109,
+          "elapsed_s": 2.26
+        },
+        {
+          "path": "results/cache_features/roberta_meld/test.npz",
+          "status": "extracted",
+          "turns": 2610,
+          "elapsed_s": 5.29
+        }
+      ]
+    },
+    "roberta_dailydialog": {
+      "train": {
+        "backbone": "roberta",
+        "corpus": "dailydialog",
+        "epochs": 2,
+        "batch_size": 64,
+        "grad_accum": 1,
+        "train_valid_turns": 87170,
+        "dev_valid_turns": 8069,
+        "lora_trainable_params": 294912,
+        "best_epoch": 2,
+        "best_dev_weighted_f1": 0.869553,
+        "peak_vram_mb": 3864.07,
+        "train_elapsed_s": 873.07,
+        "epoch_history": [
+          {
+            "epoch": 1,
+            "train_loss": 1.77747,
+            "dev_macro_f1": 0.39537,
+            "dev_weighted_f1": 0.84542,
+            "dev_accuracy": 0.81497,
+            "elapsed_s": 436.78
+          },
+          {
+            "epoch": 2,
+            "train_loss": 1.66614,
+            "dev_macro_f1": 0.42065,
+            "dev_weighted_f1": 0.86955,
+            "dev_accuracy": 0.84806,
+            "elapsed_s": 436.28
+          }
+        ]
+      },
+      "extract": [
+        {
+          "path": "results/cache_features/roberta_dailydialog/train.npz",
+          "status": "extracted",
+          "turns": 87170,
+          "elapsed_s": 168.78
+        },
+        {
+          "path": "results/cache_features/roberta_dailydialog/dev.npz",
+          "status": "extracted",
+          "turns": 8069,
+          "elapsed_s": 15.89
+        },
+        {
+          "path": "results/cache_features/roberta_dailydialog/test.npz",
+          "status": "extracted",
+          "turns": 7740,
+          "elapsed_s": 15.03
+        }
+      ]
+    },
+    "roberta_emorynlp": {
+      "train": {
+        "backbone": "roberta",
+        "corpus": "emorynlp",
+        "epochs": 3,
+        "batch_size": 64,
+        "grad_accum": 1,
+        "train_valid_turns": 9934,
+        "dev_valid_turns": 1344,
+        "lora_trainable_params": 294912,
+        "best_epoch": 3,
+        "best_dev_weighted_f1": 0.370476,
+        "peak_vram_mb": 3884.26,
+        "train_elapsed_s": 286.98,
+        "epoch_history": [
+          {
+            "epoch": 1,
+            "train_loss": 1.91424,
+            "dev_macro_f1": 0.2682,
+            "dev_weighted_f1": 0.33974,
+            "dev_accuracy": 0.39286,
+            "elapsed_s": 93.13
+          },
+          {
+            "epoch": 2,
+            "train_loss": 1.74947,
+            "dev_macro_f1": 0.2893,
+            "dev_weighted_f1": 0.36387,
+            "dev_accuracy": 0.41146,
+            "elapsed_s": 94.16
+          },
+          {
+            "epoch": 3,
+            "train_loss": 1.71011,
+            "dev_macro_f1": 0.30629,
+            "dev_weighted_f1": 0.37048,
+            "dev_accuracy": 0.39732,
+            "elapsed_s": 99.67
+          }
+        ]
+      },
+      "extract": [
+        {
+          "path": "results/cache_features/roberta_emorynlp/train.npz",
+          "status": "extracted",
+          "turns": 9934,
+          "elapsed_s": 32.13
+        },
+        {
+          "path": "results/cache_features/roberta_emorynlp/dev.npz",
+          "status": "extracted",
+          "turns": 1344,
+          "elapsed_s": 4.36
+        },
+        {
+          "path": "results/cache_features/roberta_emorynlp/test.npz",
+          "status": "extracted",
+          "turns": 1328,
+          "elapsed_s": 4.28
+        }
+      ]
+    },
+    "roberta_friends": {
+      "train": {
+        "backbone": "roberta",
+        "corpus": "friends",
+        "epochs": 3,
+        "batch_size": 64,
+        "grad_accum": 1,
+        "train_valid_turns": 8544,
+        "dev_valid_turns": 964,
+        "lora_trainable_params": 294912,
+        "best_epoch": 3,
+        "best_dev_weighted_f1": 0.66785,
+        "peak_vram_mb": 3801.15,
+        "train_elapsed_s": 243.72,
+        "epoch_history": [
+          {
+            "epoch": 1,
+            "train_loss": 1.827,
+            "dev_macro_f1": 0.27845,
+            "dev_weighted_f1": 0.55922,
+            "dev_accuracy": 0.62344,
+            "elapsed_s": 81.16
+          },
+          {
+            "epoch": 2,
+            "train_loss": 1.44011,
+            "dev_macro_f1": 0.45198,
+            "dev_weighted_f1": 0.66589,
+            "dev_accuracy": 0.6805,
+            "elapsed_s": 81.1
+          },
+          {
+            "epoch": 3,
+            "train_loss": 1.34933,
+            "dev_macro_f1": 0.45494,
+            "dev_weighted_f1": 0.66785,
+            "dev_accuracy": 0.68154,
+            "elapsed_s": 81.44
+          }
+        ]
+      },
+      "extract": [
+        {
+          "path": "results/cache_features/roberta_friends/train.npz",
+          "status": "extracted",
+          "turns": 10561,
+          "elapsed_s": 30.07
+        },
+        {
+          "path": "results/cache_features/roberta_friends/dev.npz",
+          "status": "extracted",
+          "turns": 1178,
+          "elapsed_s": 3.32
+        },
+        {
+          "path": "results/cache_features/roberta_friends/test.npz",
+          "status": "extracted",
+          "turns": 2764,
+          "elapsed_s": 7.74
+        }
+      ]
+    },
+    "roberta_emotionpush": {
+      "train": {
+        "backbone": "roberta",
+        "corpus": "emotionpush",
+        "epochs": 3,
+        "batch_size": 64,
+        "grad_accum": 1,
+        "train_valid_turns": 9669,
+        "dev_valid_turns": 1081,
+        "lora_trainable_params": 294912,
+        "best_epoch": 3,
+        "best_dev_weighted_f1": 0.811746,
+        "peak_vram_mb": 3893.69,
+        "train_elapsed_s": 260.44,
+        "epoch_history": [
+          {
+            "epoch": 1,
+            "train_loss": 1.95,
+            "dev_macro_f1": 0.30251,
+            "dev_weighted_f1": 0.78655,
+            "dev_accuracy": 0.78446,
+            "elapsed_s": 87.91
+          },
+          {
+            "epoch": 2,
+            "train_loss": 1.58299,
+            "dev_macro_f1": 0.38658,
+            "dev_weighted_f1": 0.80551,
+            "dev_accuracy": 0.79371,
+            "elapsed_s": 86.14
+          },
+          {
+            "epoch": 3,
+            "train_loss": 1.4857,
+            "dev_macro_f1": 0.44019,
+            "dev_weighted_f1": 0.81175,
+            "dev_accuracy": 0.80204,
+            "elapsed_s": 86.36
+          }
+        ]
+      },
+      "extract": [
+        {
+          "path": "results/cache_features/roberta_emotionpush/train.npz",
+          "status": "extracted",
+          "turns": 10733,
+          "elapsed_s": 29.06
+        },
+        {
+          "path": "results/cache_features/roberta_emotionpush/dev.npz",
+          "status": "extracted",
+          "turns": 1202,
+          "elapsed_s": 3.24
+        },
+        {
+          "path": "results/cache_features/roberta_emotionpush/test.npz",
+          "status": "extracted",
+          "turns": 2807,
+          "elapsed_s": 7.62
+        }
+      ]
+    },
+    "roberta_zeroshot_from_meld": [
+      {
+        "path": "results/cache_features/roberta_zeroshot_from_meld/dailydialog_train.npz",
+        "status": "extracted",
+        "turns": 87170,
+        "elapsed_s": 235.9
+      },
+      {
+        "path": "results/cache_features/roberta_zeroshot_from_meld/dailydialog_dev.npz",
+        "status": "extracted",
+        "turns": 8069,
+        "elapsed_s": 22.09
+      },
+      {
+        "path": "results/cache_features/roberta_zeroshot_from_meld/dailydialog_test.npz",
+        "status": "extracted",
+        "turns": 7740,
+        "elapsed_s": 21.19
+      },
+      {
+        "path": "results/cache_features/roberta_zeroshot_from_meld/emorynlp_train.npz",
+        "status": "extracted",
+        "turns": 9934,
+        "elapsed_s": 32.42
+      },
+      {
+        "path": "results/cache_features/roberta_zeroshot_from_meld/emorynlp_dev.npz",
+        "status": "extracted",
+        "turns": 1344,
+        "elapsed_s": 4.39
+      },
+      {
+        "path": "results/cache_features/roberta_zeroshot_from_meld/emorynlp_test.npz",
+        "status": "extracted",
+        "turns": 1328,
+        "elapsed_s": 4.26
+      },
+      {
+        "path": "results/cache_features/roberta_zeroshot_from_meld/friends_train.npz",
+        "status": "extracted",
+        "turns": 10561,
+        "elapsed_s": 30.38
+      },
+      {
+        "path": "results/cache_features/roberta_zeroshot_from_meld/friends_dev.npz",
+        "status": "extracted",
+        "turns": 1178,
+        "elapsed_s": 3.36
+      },
+      {
+        "path": "results/cache_features/roberta_zeroshot_from_meld/friends_test.npz",
+        "status": "extracted",
+        "turns": 2764,
+        "elapsed_s": 7.49
+      },
+      {
+        "path": "results/cache_features/roberta_zeroshot_from_meld/emotionpush_train.npz",
+        "status": "extracted",
+        "turns": 10733,
+        "elapsed_s": 29.57
+      },
+      {
+        "path": "results/cache_features/roberta_zeroshot_from_meld/emotionpush_dev.npz",
+        "status": "extracted",
+        "turns": 1202,
+        "elapsed_s": 3.46
+      },
+      {
+        "path": "results/cache_features/roberta_zeroshot_from_meld/emotionpush_test.npz",
+        "status": "extracted",
+        "turns": 2807,
+        "elapsed_s": 8.01
+      }
+    ]
+  },
+  "status": "PASS"
+}

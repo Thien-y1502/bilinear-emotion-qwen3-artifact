@@ -1,5 +1,0 @@
-metric,additive_mean,bilinear_mean,mean_diff,ci_low,ci_high,positive_seeds
-Macro-F1,0.3308,0.3570,0.0263,0.0146,0.0379,8/8
-Transition-F1,0.0895,0.1302,0.0407,0.0055,0.0759,6/8
-Weighted-F1,0.8348,0.8306,-0.0042,-0.0197,0.0113,4/8
-Accuracy,0.8298,0.8208,-0.0090,-0.0326,0.0146,3/8
