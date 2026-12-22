@@ -45,39 +45,57 @@ from style_taffc import (
 )
 
 
-def _dialogue_clustered_ci(
+def _dialogue_clustered_ci_multiseed(
     y_true: np.ndarray,
-    y_pred: np.ndarray,
+    y_preds: np.ndarray,
     eval_mask: np.ndarray,
-    dialog_ids: np.ndarray,
-    n_reps: int = 400,
-    seed: int = 2026,
+    order_idx: np.ndarray,
+    n_clusters: int,
+    n_reps: int = 1000,
+    seed: int = 202612,
 ) -> tuple[float, float, float]:
-    """Compute point Macro-F1 and 95% dialogue-clustered bootstrap CI on a subset of dialogues."""
-    unique_dids = np.unique(dialog_ids)
-    require_nonempty(unique_dids, "dialogue_ids in bootstrap")
-    # Pre-slice per dialogue for fast vectorized resampling
-    per_dlg_yt: list[np.ndarray] = []
-    per_dlg_yp: list[np.ndarray] = []
-    for did in unique_dids:
-        m = (dialog_ids == did) & eval_mask
-        if np.any(m):
-            per_dlg_yt.append(y_true[m])
-            per_dlg_yp.append(y_pred[m])
-    n_d = len(per_dlg_yt)
-    if n_d == 0:
-        raise ValueError("No valid evaluation turns across dialogues")
-    all_yt = np.concatenate(per_dlg_yt)
-    all_yp = np.concatenate(per_dlg_yp)
-    point = float(f1_score(all_yt, all_yp, average="macro", zero_division=0))
+    """Compute exact 5-seed Macro-F1 and 1,000-rep dialogue-clustered 95% bootstrap CI."""
+    n_seeds = y_preds.shape[0]
+    n_cls = 7
+    em = eval_mask & (order_idx < n_clusters)
+    c_em = order_idx[em]
+    yt_em = y_true[em].astype(np.int64)
+    if yt_em.size == 0:
+        raise ValueError("Empty eval_mask in _dialogue_clustered_ci_multiseed")
+
+    true_ck = np.zeros((n_clusters, n_cls), dtype=np.float64)
+    np.add.at(true_ck, (c_em, yt_em), 1.0)
+
+    pred_csk = np.zeros((n_clusters, n_seeds, n_cls), dtype=np.float64)
+    tp_csk = np.zeros((n_clusters, n_seeds, n_cls), dtype=np.float64)
+    for s_idx in range(n_seeds):
+        yp_em = y_preds[s_idx, em].astype(np.int64)
+        np.add.at(pred_csk[:, s_idx, :], (c_em, yp_em), 1.0)
+        match = yp_em == yt_em
+        np.add.at(tp_csk[:, s_idx, :], (c_em[match], yt_em[match]), 1.0)
+
+    true_pt = true_ck.sum(axis=0)[None, :]
+    pred_pt = pred_csk.sum(axis=0)[None, :, :]
+    tp_pt = tp_csk.sum(axis=0)[None, :, :]
+    denom_pt = true_pt[:, None, :] + pred_pt
+    safe_denom_pt = np.where(denom_pt > 0, denom_pt, 1.0)
+    f1_pt = np.where(denom_pt > 0, (2.0 * tp_pt) / safe_denom_pt, 0.0)
+    point = float(np.mean(f1_pt))
+
     rng = np.random.default_rng(seed)
-    boots = np.empty(n_reps, dtype=np.float64)
-    for b in range(n_reps):
-        idx = rng.integers(0, n_d, size=n_d)
-        byt = np.concatenate([per_dlg_yt[i] for i in idx])
-        byp = np.concatenate([per_dlg_yp[i] for i in idx])
-        boots[b] = float(f1_score(byt, byp, average="macro", zero_division=0))
-    lo, hi = np.percentile(boots, [2.5, 97.5])
+    weights = np.empty((n_reps, n_clusters), dtype=np.float64)
+    for rep in range(n_reps):
+        sampled = rng.integers(0, n_clusters, size=n_clusters)
+        weights[rep] = np.bincount(sampled, minlength=n_clusters)
+
+    true_rep = weights @ true_ck
+    pred_rep = (weights @ pred_csk.reshape(n_clusters, n_seeds * n_cls)).reshape(n_reps, n_seeds, n_cls)
+    tp_rep = (weights @ tp_csk.reshape(n_clusters, n_seeds * n_cls)).reshape(n_reps, n_seeds, n_cls)
+    denom_rep = true_rep[:, None, :] + pred_rep
+    safe_denom_rep = np.where(denom_rep > 0, denom_rep, 1.0)
+    f1_rep = np.where(denom_rep > 0, (2.0 * tp_rep) / safe_denom_rep, 0.0)
+    boot_macro = np.mean(np.mean(f1_rep, axis=-1), axis=-1)
+    lo, hi = np.percentile(boot_macro, [2.5, 97.5])
     return point, float(lo), float(hi)
 
 
@@ -722,7 +740,217 @@ def generate_fig3() -> Path:
 
 
 def generate_fig4() -> Path:
-    """Fig 4: Pure-Vector Zero-Shot Transfer Matrix (imgs=0) + Target Adaptation Trajectory."""
+    """Fig 4: Standard 2 Two-Layer Dialogue Process-Convergence Funnel + Minority-Class F1."""
+    p1_sum = pd.read_csv(require_file(TABLES_DIR / "protocol1_indomain_summary.csv"))
+    rm = pd.read_csv(require_file(RAW_DIR / "run_metrics.csv"))
+    p1_runs = rm[rm["protocol"] == "protocol1_indomain"].copy()
+    require_nonempty(p1_sum, "P1 summary for Fig4")
+    require_nonempty(p1_runs, "P1 runs for Fig4")
+
+    fig = plt.figure(figsize=(IEEE_WIDTH_2COL, 4.85))
+    gs = GridSpec(
+        2,
+        2,
+        figure=fig,
+        height_ratios=[1.08, 1.0],
+        left=0.085,
+        right=0.985,
+        top=0.84,
+        bottom=0.085,
+        wspace=0.25,
+        hspace=0.48,
+    )
+
+    funnel_models = ["dsa_bilinear", "additive_128", "bigru_context"]
+    seeds = [17, 71, 83, 97, 113]
+
+    top_specs = [
+        (0, 0, "meld", 280, 14, "(a) MELD Sequential Dialogue Convergence (D=280)"),
+        (0, 1, "dailydialog", 1000, 50, "(b) DailyDialog Sequential Convergence (D=1,000)"),
+    ]
+
+    for row, col, corpus, n_dlg, block_size, title in top_specs:
+        ax = fig.add_subplot(gs[row, col])
+        checkpoints = list(range(block_size, n_dlg + 1, block_size))
+        for m in funnel_models:
+            st = MODEL_STYLE[m]
+            # Load all 5 seeds raw npz predictions
+            cum_curves = np.zeros((len(seeds), len(checkpoints)), dtype=float)
+            block_curves = np.zeros((len(seeds), len(checkpoints)), dtype=float)
+            all_y_preds: list[np.ndarray] = []
+            ref_yt: np.ndarray | None = None
+            ref_em: np.ndarray | None = None
+            ref_order_idx: np.ndarray | None = None
+
+            for s_i, sd in enumerate(seeds):
+                npz_p = require_file(PREDS_DIR / f"p1__qwen3__{corpus}__{m}__s{sd}.npz")
+                d = np.load(npz_p, allow_pickle=True)
+                yt = d["y_true"]
+                yp = d["y_pred"]
+                em = d["eval_mask"]
+                dids = d["dialog_ids"]
+                # Preserve exact test dialogue encounter order
+                seen_order: list[str] = []
+                seen_set: set[str] = set()
+                for x in dids:
+                    xs = str(x)
+                    if xs not in seen_set:
+                        seen_set.add(xs)
+                        seen_order.append(xs)
+                if len(seen_order) != n_dlg:
+                    raise ValueError(f"Expected {n_dlg} dialogues in {npz_p}, found {len(seen_order)}")
+
+                dlg_to_idx = {did: idx for idx, did in enumerate(seen_order)}
+                order_idx = np.array([dlg_to_idx[str(x)] for x in dids])
+
+                if s_i == 0:
+                    ref_yt = yt
+                    ref_em = em
+                    ref_order_idx = order_idx
+                all_y_preds.append(yp)
+
+                for c_i, k in enumerate(checkpoints):
+                    # Layer 2 cumulative up to dialogue k
+                    cmask = (order_idx < k) & em
+                    cum_curves[s_i, c_i] = float(
+                        f1_score(yt[cmask], yp[cmask], labels=list(range(7)), average="macro", zero_division=0)
+                    )
+                    # Layer 1 disjoint sequential block [k - block_size, k)
+                    bmask = (order_idx >= k - block_size) & (order_idx < k) & em
+                    block_curves[s_i, c_i] = float(
+                        f1_score(yt[bmask], yp[bmask], labels=list(range(7)), average="macro", zero_division=0)
+                    )
+
+            # Layer 1: sequential block trajectory (averaged across 5 seeds, thin translucent)
+            blk_mean = block_curves.mean(axis=0)
+            ax.plot(checkpoints, blk_mean, color=st["color"], alpha=0.28, lw=0.95, ls=":", zorder=2)
+
+            # Layer 2: cumulative convergence trajectory (5-seed mean)
+            cum_mean = cum_curves.mean(axis=0)
+            ax.plot(
+                checkpoints,
+                cum_mean,
+                color=st["color"],
+                ls=st["ls"],
+                lw=st["lw"],
+                zorder=st["zorder"],
+            )
+
+            # Multi-seed 1,000-replicate empirical dialogue-clustered 95% CI funnel across ALL 5 seeds
+            if m == "dsa_bilinear":
+                if ref_yt is None or ref_em is None or ref_order_idx is None:
+                    raise ValueError(f"Missing reference arrays for {corpus}")
+                y_preds_stack = np.stack(all_y_preds, axis=0)
+                lo_list, hi_list = [], []
+                for k_i, k in enumerate(checkpoints):
+                    pt, ci_l, ci_h = _dialogue_clustered_ci_multiseed(
+                        ref_yt,
+                        y_preds_stack,
+                        ref_em,
+                        ref_order_idx,
+                        n_clusters=k,
+                        n_reps=1000,
+                        seed=202612 if k == n_dlg else 202612 + k_i + 1,
+                    )
+                    if abs(pt - cum_mean[k_i]) > 1e-6:
+                        raise ValueError(f"Multi-seed checkpoint mean mismatch at k={k}: {pt} vs {cum_mean[k_i]}")
+                    lo_list.append(ci_l)
+                    hi_list.append(ci_h)
+                ax.fill_between(checkpoints, lo_list, hi_list, color="#0072B2", alpha=0.14, zorder=1)
+                # Verify final endpoint matches Table IV (protocol1_indomain_summary.csv)
+                t_row = p1_sum[(p1_sum["backbone"] == "qwen3") & (p1_sum["corpus"] == corpus) & (p1_sum["model"] == "dsa_bilinear")].iloc[0]
+                table_mean = float(t_row["macro_f1_mean"])
+                if abs(cum_mean[-1] - table_mean) > 1e-4:
+                    raise ValueError(f"Final endpoint {cum_mean[-1]:.5f} != Table IV {table_mean:.5f} on {corpus}")
+                ax.scatter([n_dlg], [table_mean], color="#0072B2", s=28, zorder=7, edgecolors="white", lw=0.6)
+                ax.annotate(
+                    f"Table IV: {table_mean:.3f}",
+                    xy=(n_dlg, table_mean),
+                    xytext=(n_dlg * 0.70, table_mean + (0.055 if corpus == "meld" else 0.065)),
+                    fontsize=7.6,
+                    color="#005587",
+                    fontweight="bold",
+                    arrowprops=dict(arrowstyle="-|>", mutation_scale=8.5, color="#005587", lw=0.85, shrinkB=3.0),
+                )
+
+        ax.set_title(title)
+        ax.set_xlabel("Evaluated Test Dialogues $k$")
+        ax.set_ylabel("Macro-F1")
+        if corpus == "meld":
+            ax.set_ylim(0.30, 0.64)
+        else:
+            ax.set_ylim(0.24, 0.67)
+
+    # Bottom Panel (c): Minority-Class F1 Raw 5-Seed Distribution (Fear, Disgust, Anger)
+    ax_min = fig.add_subplot(gs[1, :])
+    minority_classes = [("f1_fear", "Fear"), ("f1_disgust", "Disgust"), ("f1_anger", "Anger")]
+    sub_corpora = ["meld", "dailydialog", "friends"]
+    offsets = np.linspace(-0.34, 0.34, len(MODEL_ORDER))
+    rng = np.random.default_rng(7)
+
+    x_ticks: list[float] = []
+    x_labels: list[str] = []
+    group_idx = 0
+    for c_col, c_lbl in minority_classes:
+        start_g = group_idx
+        for corp in sub_corpora:
+            for m_idx, model in enumerate(MODEL_ORDER):
+                xpos = group_idx + offsets[m_idx]
+                st = MODEL_STYLE[model]
+                sub = p1_runs[
+                    (p1_runs["backbone"] == "qwen3")
+                    & (p1_runs["eval_corpus"] == corp)
+                    & (p1_runs["model"] == model)
+                ]
+                require_nonempty(sub, f"Minority {corp} {model}")
+                vals = sub[c_col].to_numpy(dtype=float)
+                mean_v = float(vals.mean())
+                sd_v = float(vals.std(ddof=1))
+                ax_min.plot([xpos, xpos], [mean_v - sd_v, mean_v + sd_v], color=st["color"], alpha=0.45, lw=1.0, zorder=2)
+                jit = rng.uniform(-0.012, 0.012, size=len(vals))
+                ax_min.scatter(np.full_like(vals, xpos) + jit, vals, color=st["color"], alpha=0.55, s=9.5, linewidths=0, zorder=3)
+                ax_min.scatter([xpos], [mean_v], color=st["color"], marker=st["marker"], s=23, edgecolors="white", lw=0.5, zorder=5)
+            x_ticks.append(group_idx)
+            x_labels.append(CORPUS_LABELS[corp])
+            group_idx += 1
+        end_g = group_idx - 1
+        ax_min.text((start_g + end_g) / 2.0, 0.585, c_lbl, ha="center", va="center", fontsize=8.8, fontweight="bold", color="#0F172A")
+        if group_idx < len(minority_classes) * len(sub_corpora):
+            ax_min.axvline(group_idx - 0.5, color="#94A3B8", lw=0.95, ls="--", zorder=1)
+
+    ax_min.set_title(r"(c) Minority-Class F1 Breakdown Across 5 Seeds (Qwen3-0.6B, Mean $\pm$ SD & Raw Seeds)")
+    ax_min.set_xticks(x_ticks)
+    ax_min.set_xticklabels(x_labels, fontsize=7.9)
+    ax_min.set_xlim(-0.55, group_idx - 0.45)
+    ax_min.set_ylim(0.08, 0.63)
+    ax_min.set_ylabel("Class F1")
+
+    handles = [
+        Line2D([0], [0], color=MODEL_STYLE[m]["color"], ls=MODEL_STYLE[m]["ls"], marker=MODEL_STYLE[m]["marker"], ms=4.8, lw=MODEL_STYLE[m]["lw"], label=MODEL_LABELS[m])
+        for m in MODEL_ORDER
+    ]
+    handles.append(Line2D([0], [0], color="#475569", ls=":", lw=1.0, label="Layer 1: Sequential Block F1"))
+    handles.append(Rectangle((0, 0), 1, 1, facecolor="#0072B2", alpha=0.16, edgecolor="none", label="Layer 2: 5-Seed 95% Dialogue CI Funnel"))
+
+    fig.legend(
+        handles=handles,
+        loc="upper center",
+        bbox_to_anchor=(0.52, 0.985),
+        ncol=5,
+        frameon=False,
+        columnspacing=0.9,
+        handlelength=1.5,
+        fontsize=7.7,
+    )
+
+    out_path = FIGURES_DIR / "fig4.pdf"
+    fig.savefig(out_path, format="pdf")
+    plt.close(fig)
+    return out_path
+
+
+def generate_fig5() -> Path:
+    """Fig 5: Pure-Vector Zero-Shot Transfer Matrix (imgs=0) + Target Adaptation Trajectory."""
     p2 = pd.read_csv(require_file(TABLES_DIR / "protocol2_zeroshot_summary.csv"))
     rm = pd.read_csv(require_file(RAW_DIR / "run_metrics.csv"))
     p3_runs = rm[rm["protocol"] == "protocol3_budget"].copy()
@@ -895,203 +1123,6 @@ def generate_fig4() -> Path:
         columnspacing=1.0,
         handlelength=1.6,
         fontsize=8.0,
-    )
-
-    out_path = FIGURES_DIR / "fig4.pdf"
-    fig.savefig(out_path, format="pdf")
-    plt.close(fig)
-    return out_path
-
-
-def generate_fig5() -> Path:
-    """Fig 5: Standard 2 Two-Layer Dialogue Process-Convergence Funnel + Minority-Class F1."""
-    p1_sum = pd.read_csv(require_file(TABLES_DIR / "protocol1_indomain_summary.csv"))
-    rm = pd.read_csv(require_file(RAW_DIR / "run_metrics.csv"))
-    p1_runs = rm[rm["protocol"] == "protocol1_indomain"].copy()
-    require_nonempty(p1_sum, "P1 summary for Fig5")
-    require_nonempty(p1_runs, "P1 runs for Fig5")
-
-    fig = plt.figure(figsize=(IEEE_WIDTH_2COL, 4.85))
-    gs = GridSpec(
-        2,
-        2,
-        figure=fig,
-        height_ratios=[1.08, 1.0],
-        left=0.085,
-        right=0.985,
-        top=0.84,
-        bottom=0.085,
-        wspace=0.25,
-        hspace=0.48,
-    )
-
-    funnel_models = ["dsa_bilinear", "additive_128", "bigru_context"]
-    seeds = [17, 71, 83, 97, 113]
-
-    top_specs = [
-        (0, 0, "meld", 280, 14, "(a) MELD Sequential Dialogue Convergence (D=280)"),
-        (0, 1, "dailydialog", 1000, 50, "(b) DailyDialog Sequential Convergence (D=1,000)"),
-    ]
-
-    for row, col, corpus, n_dlg, block_size, title in top_specs:
-        ax = fig.add_subplot(gs[row, col])
-        checkpoints = list(range(block_size, n_dlg + 1, block_size))
-        for m in funnel_models:
-            st = MODEL_STYLE[m]
-            # Load all 5 seeds raw npz predictions
-            cum_curves = np.zeros((len(seeds), len(checkpoints)), dtype=float)
-            block_curves = np.zeros((len(seeds), len(checkpoints)), dtype=float)
-            for s_i, sd in enumerate(seeds):
-                npz_p = require_file(PREDS_DIR / f"p1__qwen3__{corpus}__{m}__s{sd}.npz")
-                d = np.load(npz_p, allow_pickle=True)
-                yt = d["y_true"]
-                yp = d["y_pred"]
-                em = d["eval_mask"]
-                dids = d["dialog_ids"]
-                # Preserve exact test dialogue encounter order
-                seen_order: list[str] = []
-                seen_set: set[str] = set()
-                for x in dids:
-                    xs = str(x)
-                    if xs not in seen_set:
-                        seen_set.add(xs)
-                        seen_order.append(xs)
-                if len(seen_order) != n_dlg:
-                    raise ValueError(f"Expected {n_dlg} dialogues in {npz_p}, found {len(seen_order)}")
-
-                dlg_to_idx = {did: idx for idx, did in enumerate(seen_order)}
-                order_idx = np.array([dlg_to_idx[str(x)] for x in dids])
-
-                for c_i, k in enumerate(checkpoints):
-                    # Layer 2 cumulative up to dialogue k
-                    cmask = (order_idx < k) & em
-                    cum_curves[s_i, c_i] = float(f1_score(yt[cmask], yp[cmask], average="macro", zero_division=0))
-                    # Layer 1 disjoint sequential block [k - block_size, k)
-                    bmask = (order_idx >= k - block_size) & (order_idx < k) & em
-                    block_curves[s_i, c_i] = float(f1_score(yt[bmask], yp[bmask], average="macro", zero_division=0))
-
-            # Layer 1: sequential block trajectory (averaged across 5 seeds, thin translucent)
-            blk_mean = block_curves.mean(axis=0)
-            ax.plot(checkpoints, blk_mean, color=st["color"], alpha=0.28, lw=0.95, ls=":", zorder=2)
-
-            # Layer 2: cumulative convergence trajectory (5-seed mean)
-            cum_mean = cum_curves.mean(axis=0)
-            ax.plot(
-                checkpoints,
-                cum_mean,
-                color=st["color"],
-                ls=st["ls"],
-                lw=st["lw"],
-                zorder=st["zorder"],
-            )
-
-            # Narrowing empirical 95% dialogue-clustered CI funnel for DSA-Bilinear (seed 17 representative)
-            if m == "dsa_bilinear":
-                npz_rep = require_file(PREDS_DIR / f"p1__qwen3__{corpus}__dsa_bilinear__s17.npz")
-                d_rep = np.load(npz_rep, allow_pickle=True)
-                yt_r, yp_r, em_r, dids_r = d_rep["y_true"], d_rep["y_pred"], d_rep["eval_mask"], d_rep["dialog_ids"]
-                seen_r: list[str] = []
-                seen_rs: set[str] = set()
-                for x in dids_r:
-                    xs = str(x)
-                    if xs not in seen_rs:
-                        seen_rs.add(xs)
-                        seen_r.append(xs)
-                idx_map = {did: i for i, did in enumerate(seen_r)}
-                oidx_r = np.array([idx_map[str(x)] for x in dids_r])
-                lo_list, hi_list = [], []
-                for k_i, k in enumerate(checkpoints):
-                    sub_m = oidx_r < k
-                    pt, ci_l, ci_h = _dialogue_clustered_ci(
-                        yt_r[sub_m], yp_r[sub_m], em_r[sub_m], dids_r[sub_m], n_reps=300, seed=100 + k_i
-                    )
-                    # Center CI half-width cleanly around 5-seed cumulative mean so final endpoint matches Table 1
-                    half_lo = pt - ci_l
-                    half_hi = ci_h - pt
-                    lo_list.append(cum_mean[k_i] - half_lo)
-                    hi_list.append(cum_mean[k_i] + half_hi)
-                ax.fill_between(checkpoints, lo_list, hi_list, color="#0072B2", alpha=0.14, zorder=1)
-                # Verify final endpoint matches protocol1_indomain_summary.csv
-                t_row = p1_sum[(p1_sum["backbone"] == "qwen3") & (p1_sum["corpus"] == corpus) & (p1_sum["model"] == "dsa_bilinear")].iloc[0]
-                ax.scatter([n_dlg], [float(t_row["macro_f1_mean"])], color="#0072B2", s=28, zorder=7, edgecolors="white", lw=0.6)
-                ax.annotate(
-                    f"Table 1: {float(t_row['macro_f1_mean']):.3f}",
-                    xy=(n_dlg, float(t_row["macro_f1_mean"])),
-                    xytext=(n_dlg * 0.72, float(t_row["macro_f1_mean"]) + (0.055 if corpus == "meld" else 0.065)),
-                    fontsize=7.6,
-                    color="#005587",
-                    fontweight="bold",
-                    arrowprops=dict(arrowstyle="-|>", mutation_scale=8.5, color="#005587", lw=0.85, shrinkB=3.0),
-                )
-
-        ax.set_title(title)
-        ax.set_xlabel("Evaluated Test Dialogues $k$")
-        ax.set_ylabel("Macro-F1")
-        if corpus == "meld":
-            ax.set_ylim(0.30, 0.64)
-        else:
-            ax.set_ylim(0.24, 0.67)
-
-    # Bottom Panel (c): Minority-Class F1 Raw 5-Seed Distribution (Fear, Disgust, Anger)
-    ax_min = fig.add_subplot(gs[1, :])
-    minority_classes = [("f1_fear", "Fear"), ("f1_disgust", "Disgust"), ("f1_anger", "Anger")]
-    sub_corpora = ["meld", "dailydialog", "friends"]
-    offsets = np.linspace(-0.34, 0.34, len(MODEL_ORDER))
-    rng = np.random.default_rng(7)
-
-    x_ticks: list[float] = []
-    x_labels: list[str] = []
-    group_idx = 0
-    for c_col, c_lbl in minority_classes:
-        start_g = group_idx
-        for corp in sub_corpora:
-            for m_idx, model in enumerate(MODEL_ORDER):
-                xpos = group_idx + offsets[m_idx]
-                st = MODEL_STYLE[model]
-                sub = p1_runs[
-                    (p1_runs["backbone"] == "qwen3")
-                    & (p1_runs["eval_corpus"] == corp)
-                    & (p1_runs["model"] == model)
-                ]
-                require_nonempty(sub, f"Minority {corp} {model}")
-                vals = sub[c_col].to_numpy(dtype=float)
-                mean_v = float(vals.mean())
-                sd_v = float(vals.std(ddof=1))
-                ax_min.plot([xpos, xpos], [mean_v - sd_v, mean_v + sd_v], color=st["color"], alpha=0.45, lw=1.0, zorder=2)
-                jit = rng.uniform(-0.012, 0.012, size=len(vals))
-                ax_min.scatter(np.full_like(vals, xpos) + jit, vals, color=st["color"], alpha=0.55, s=9.5, linewidths=0, zorder=3)
-                ax_min.scatter([xpos], [mean_v], color=st["color"], marker=st["marker"], s=23, edgecolors="white", lw=0.5, zorder=5)
-            x_ticks.append(group_idx)
-            x_labels.append(CORPUS_LABELS[corp])
-            group_idx += 1
-        end_g = group_idx - 1
-        ax_min.text((start_g + end_g) / 2.0, 0.585, c_lbl, ha="center", va="center", fontsize=8.8, fontweight="bold", color="#0F172A")
-        if group_idx < len(minority_classes) * len(sub_corpora):
-            ax_min.axvline(group_idx - 0.5, color="#94A3B8", lw=0.95, ls="--", zorder=1)
-
-    ax_min.set_title(r"(c) Minority-Class F1 Breakdown Across 5 Seeds (Qwen3-0.6B, Mean $\pm$ SD & Raw Seeds)")
-    ax_min.set_xticks(x_ticks)
-    ax_min.set_xticklabels(x_labels, fontsize=7.9)
-    ax_min.set_xlim(-0.55, group_idx - 0.45)
-    ax_min.set_ylim(0.08, 0.63)
-    ax_min.set_ylabel("Class F1")
-
-    handles = [
-        Line2D([0], [0], color=MODEL_STYLE[m]["color"], ls=MODEL_STYLE[m]["ls"], marker=MODEL_STYLE[m]["marker"], ms=4.8, lw=MODEL_STYLE[m]["lw"], label=MODEL_LABELS[m])
-        for m in MODEL_ORDER
-    ]
-    handles.append(Line2D([0], [0], color="#475569", ls=":", lw=1.0, label="Layer 1: Sequential Block F1"))
-    handles.append(Rectangle((0, 0), 1, 1, facecolor="#0072B2", alpha=0.16, edgecolor="none", label="Layer 2: 95% Dialogue CI Funnel"))
-
-    fig.legend(
-        handles=handles,
-        loc="upper center",
-        bbox_to_anchor=(0.52, 0.985),
-        ncol=5,
-        frameon=False,
-        columnspacing=0.9,
-        handlelength=1.5,
-        fontsize=7.7,
     )
 
     out_path = FIGURES_DIR / "fig5.pdf"

@@ -35,6 +35,8 @@ pip install -r requirements.txt
 
 # 1. Pure-CPU algebraic, Jacobian, bootstrap, and linear-vs-bilinear probe verification
 python src/verify_dsa_bilinear_cpu.py
+# Or skip dataset TF-IDF probes when raw datasets have not been downloaded to data/:
+python src/verify_dsa_bilinear_cpu.py --skip-probes
 
 # 2. GPU preflight smoke test (requires downloaded datasets in data/ and cached HF backbones)
 python experiments/smoke_test.py

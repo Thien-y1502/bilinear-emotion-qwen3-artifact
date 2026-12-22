@@ -12,6 +12,7 @@ Verifies:
 """
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 import time
@@ -464,21 +465,76 @@ def verify_dialogue_clustered_bootstrap() -> Dict[str, object]:
     if single_ci["n_reps"] != 1000 or single_ci["n_dialogues"] != n_dlgs:
         raise AssertionError(f"Bootstrap metadata mismatch: {single_ci}")
 
-    # Check saved raw .npz files if present
+    # Check saved raw .npz files if present (deterministic slice of up to 4 files across corpora/protocols)
     raw_dir = PROJECT_ROOT / "results" / "raw"
     checked_npz: List[Dict[str, object]] = []
     if raw_dir.is_dir():
-        for npz_path in sorted(raw_dir.glob("*.npz"))[:5]:
-            with np.load(npz_path, allow_pickle=False) as z:
-                req = ("y_true", "y_pred", "eval_mask", "shift_true", "shift_pred", "shift_valid", "dialog_ids")
-                for k in req:
-                    if k not in z:
-                        raise KeyError(f"Missing key {k!r} in {npz_path}")
-                m_npz = compute_erc_metrics(
-                    z["y_true"], z["y_pred"], z["eval_mask"],
-                    z["shift_true"], z["shift_pred"], z["shift_valid"],
-                )
-                checked_npz.append({"file": npz_path.name, "macro_f1": m_npz["macro_f1"], "shift_f1": m_npz["shift_f1"]})
+        all_npz = sorted(raw_dir.rglob("*.npz"))
+        if all_npz:
+            pick_idx = np.unique(
+                np.linspace(0, len(all_npz) - 1, num=min(4, len(all_npz)), dtype=int)
+            )
+            sample_paths = [all_npz[int(i)] for i in pick_idx]
+            for npz_path in sample_paths:
+                with np.load(npz_path, allow_pickle=False) as z:
+                    req = (
+                        "y_true",
+                        "y_pred",
+                        "eval_mask",
+                        "shift_true",
+                        "shift_pred",
+                        "shift_valid",
+                        "dialog_ids",
+                    )
+                    for k in req:
+                        if k not in z:
+                            raise KeyError(f"Missing key {k!r} in {npz_path}")
+                    yt_n = np.asarray(z["y_true"], dtype=np.int64)
+                    yp_n = np.asarray(z["y_pred"], dtype=np.int64)
+                    em_n = np.asarray(z["eval_mask"], dtype=bool)
+                    st_n = np.asarray(z["shift_true"], dtype=np.int64)
+                    sp_n = np.asarray(z["shift_pred"], dtype=np.int64)
+                    sv_n = np.asarray(z["shift_valid"], dtype=bool)
+                    dids_n = np.asarray(z["dialog_ids"], dtype=str)
+
+                    m_npz = compute_erc_metrics(yt_n, yp_n, em_n, st_n, sp_n, sv_n)
+
+                    def _npz_macro_fn(
+                        b_idx: np.ndarray,
+                        _yt: np.ndarray = yt_n,
+                        _yp: np.ndarray = yp_n,
+                        _em: np.ndarray = em_n,
+                        _st: np.ndarray = st_n,
+                        _sp: np.ndarray = sp_n,
+                        _sv: np.ndarray = sv_n,
+                    ) -> float:
+                        m_b = compute_erc_metrics(
+                            _yt[b_idx],
+                            _yp[b_idx],
+                            _em[b_idx],
+                            _st[b_idx],
+                            _sp[b_idx],
+                            _sv[b_idx],
+                        )
+                        return float(m_b["macro_f1"])
+
+                    npz_ci = dialogue_clustered_bootstrap_ci(
+                        dids_n, _npz_macro_fn, n_reps=200, seed=202612
+                    )
+                    if not (npz_ci["ci95_low"] <= npz_ci["point"] <= npz_ci["ci95_high"]):
+                        raise AssertionError(f"Bootstrap CI invalid on {npz_path.name}: {npz_ci}")
+
+                    checked_npz.append(
+                        {
+                            "file": npz_path.relative_to(raw_dir).as_posix(),
+                            "macro_f1": round(float(m_npz["macro_f1"]), 4),
+                            "shift_f1": round(float(m_npz["shift_f1"]), 4),
+                            "ci95_low": round(float(npz_ci["ci95_low"]), 4),
+                            "ci95_high": round(float(npz_ci["ci95_high"]), 4),
+                            "n_dialogues": int(npz_ci["n_dialogues"]),
+                            "n_reps": int(npz_ci["n_reps"]),
+                        }
+                    )
 
     return {
         "synthetic_single_ci": single_ci,
@@ -586,22 +642,29 @@ def _run_corpus_tfidf_probe(corpus: str, max_train_turns: int = 15000) -> Dict[s
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Pure CPU algebraic, Jacobian, bootstrap, and sklearn probe verifier."
+    )
+    parser.add_argument(
+        "--skip-probes",
+        action="store_true",
+        help="Skip CPU TF-IDF sklearn probes on data/ (for standalone code.zip environments).",
+    )
+    args = parser.parse_args()
+
     _assert_no_torch()
     t0 = time.perf_counter()
 
     alg = verify_algebraic_identities(tol=1e-7)
     prop = verify_proposition_bounds()
     boot = verify_dialogue_clustered_bootstrap()
-    meld_probe = _run_corpus_tfidf_probe("meld", max_train_turns=9989)
-    dd_probe = _run_corpus_tfidf_probe("dailydialog", max_train_turns=15000)
 
-    _assert_no_torch()
-    report = {
-        "torch_imported": "torch" in sys.modules,
-        "algebraic_identities": alg,
-        "proposition_verification": prop,
-        "dialogue_clustered_bootstrap": boot,
-        "cpu_sklearn_probes": {
+    if args.skip_probes:
+        probes_summary: object = "SKIPPED (--skip-probes)"
+    else:
+        meld_probe = _run_corpus_tfidf_probe("meld", max_train_turns=9989)
+        dd_probe = _run_corpus_tfidf_probe("dailydialog", max_train_turns=15000)
+        probes_summary = {
             "meld": {
                 k: {
                     sp: {
@@ -624,7 +687,16 @@ def main() -> None:
                 }
                 for k in ("ridge", "logreg", "mlp_svd128")
             },
-        },
+        }
+
+    _assert_no_torch()
+    report = {
+        "torch_imported": "torch" in sys.modules,
+        "skip_probes": bool(args.skip_probes),
+        "algebraic_identities": alg,
+        "proposition_verification": prop,
+        "dialogue_clustered_bootstrap": boot,
+        "cpu_sklearn_probes": probes_summary,
         "total_elapsed_s": round(time.perf_counter() - t0, 2),
         "status": "PASS",
     }
