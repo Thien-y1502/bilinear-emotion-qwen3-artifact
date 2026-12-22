@@ -9,6 +9,7 @@ import matplotlib as mpl
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
+from matplotlib.path import Path as MplPath
 
 
 IEEE_WIDTH_2COL = 7.16
@@ -301,6 +302,40 @@ def add_arrow(
         linestyle=ls,
         color=color,
         connectionstyle=connectionstyle,
+        shrinkA=shrinkA,
+        shrinkB=shrinkB,
+        clip_on=False,
+        zorder=zorder,
+    )
+    ax.add_patch(arr)
+
+
+def add_ortho_arrow(
+    ax: plt.Axes,
+    points: list[tuple[float, float]],
+    color: str = "#334155",
+    lw: float = 0.95,
+    ls: str = "-",
+    mutation_scale: float = 8.8,
+    shrinkA: float = 1.2,
+    shrinkB: float = 2.0,
+    zorder: int = 2,
+) -> None:
+    """Draw a continuous multi-segment orthogonal polyline ending in a perpendicular -|> arrowhead."""
+    if len(points) < 2:
+        raise ValueError("add_ortho_arrow requires at least two points")
+    verts = np.asarray(points, dtype=float)
+    codes = [MplPath.MOVETO] + [MplPath.LINETO] * (len(points) - 1)
+    arr = FancyArrowPatch(
+        path=MplPath(verts, codes),
+        transform=ax.transAxes,
+        arrowstyle="-|>",
+        mutation_scale=mutation_scale,
+        linewidth=lw,
+        linestyle=ls,
+        color=color,
+        joinstyle="round",
+        capstyle="round",
         shrinkA=shrinkA,
         shrinkB=shrinkB,
         clip_on=False,

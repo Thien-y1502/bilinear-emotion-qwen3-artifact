@@ -39,6 +39,7 @@ from style_taffc import (
     TABLES_DIR,
     add_arrow,
     add_box,
+    add_ortho_arrow,
     apply_taffc_style,
     require_file,
     require_nonempty,
@@ -134,55 +135,55 @@ def generate_fig1() -> Path:
     ax_a.set_ylim(0.0, 1.0)
     ax_a.set_title("(a) DSA-Bilinear Architecture & Routing", pad=16)
 
-    # Column 1: Inputs
+    # Column 1: Inputs (x: 0.005 -> 0.145)
     add_box(
         ax_a,
         0.005,
-        0.60,
-        0.155,
+        0.59,
+        0.140,
         0.21,
         r"Context $c_t$",
         r"$\leq 8$ turns",
         facecolor="#F8FAFC",
         edgecolor="#64748B",
-        title_fs=7.6,
-        sub_fs=6.7,
+        title_fs=7.3,
+        sub_fs=6.5,
     )
     add_box(
         ax_a,
         0.005,
-        0.19,
-        0.155,
+        0.22,
+        0.140,
         0.21,
         r"Turn $u_t$",
         r"Current",
         facecolor="#F8FAFC",
         edgecolor="#64748B",
-        title_fs=7.6,
-        sub_fs=6.7,
+        title_fs=7.3,
+        sub_fs=6.5,
     )
 
-    # Column 2: Shared Encoder + Projection + Normalization
+    # Column 2: Shared Encoder + Projection + Normalization (x: 0.190 -> 0.386, cx=0.288, y: 0.34 -> 0.68)
     add_box(
         ax_a,
-        0.195,
-        0.33,
-        0.195,
+        0.190,
+        0.34,
+        0.196,
         0.34,
         "LoRA Encoder\n& Proj.",
         r"$e_t, o_t \rightarrow \bar{e}_t, \bar{o}_t$",
         facecolor="#EEF2F6",
         edgecolor="#475569",
-        title_fs=7.4,
-        sub_fs=6.5,
+        title_fs=6.9,
+        sub_fs=6.3,
     )
 
-    # Column 3: Dual Symmetric / Antisymmetric Channels
+    # Column 3: Dual Symmetric / Antisymmetric Channels (x: 0.436 -> 0.710)
     add_box(
         ax_a,
-        0.430,
-        0.57,
-        0.285,
+        0.436,
+        0.56,
+        0.274,
         0.27,
         r"Symmetric $q_t^+$",
         r"$\frac{1}{2}[(U\bar{e})\!\odot\!(V\bar{o})+(V\bar{e})\!\odot\!(U\bar{o})]$" + "\n" + r"$\tilde{q}_t^+ = \mathrm{LN}_+(q_t^+)$",
@@ -190,14 +191,14 @@ def generate_fig1() -> Path:
         edgecolor="#0072B2",
         lw=1.0,
         title_color="#005587",
-        title_fs=7.6,
-        sub_fs=5.4,
+        title_fs=7.4,
+        sub_fs=5.3,
     )
     add_box(
         ax_a,
-        0.430,
-        0.16,
-        0.285,
+        0.436,
+        0.19,
+        0.274,
         0.27,
         r"Antisymmetric $q_t^-$",
         r"$\frac{1}{2}[(U\bar{e})\!\odot\!(V\bar{o})-(V\bar{e})\!\odot\!(U\bar{o})]$" + "\n" + r"$\tilde{q}_t^- = \mathrm{RMS}(q_t^-),\,\beta_-=0$",
@@ -205,16 +206,16 @@ def generate_fig1() -> Path:
         edgecolor="#D55E00",
         lw=1.0,
         title_color="#9A3412",
-        title_fs=7.6,
-        sub_fs=5.4,
+        title_fs=7.4,
+        sub_fs=5.3,
     )
 
-    # Column 4: Floor Gate + Heads
+    # Column 4: Floor Gate + Heads (x: 0.758 -> 0.995, cx=0.8765)
     add_box(
         ax_a,
-        0.752,
-        0.57,
-        0.240,
+        0.758,
+        0.56,
+        0.237,
         0.27,
         "Emotion Head",
         r"$g_t^+ \geq \gamma_{\min}$" + "\n" + r"$\ell_t = W_b h_t + \alpha W_+ z_t^+$",
@@ -222,14 +223,14 @@ def generate_fig1() -> Path:
         edgecolor="#0072B2",
         lw=1.0,
         title_color="#005587",
-        title_fs=7.5,
-        sub_fs=6.1,
+        title_fs=7.4,
+        sub_fs=6.0,
     )
     add_box(
         ax_a,
-        0.752,
-        0.16,
-        0.240,
+        0.758,
+        0.19,
+        0.237,
         0.27,
         "Transition Head",
         r"$g_t^-(\bar{h}_t^{\mathrm{sym}}) \geq \gamma_{\min}$" + "\n" + r"$s_t = w_s^\top [h_t; z_t^-] + b_s$",
@@ -237,40 +238,58 @@ def generate_fig1() -> Path:
         edgecolor="#D55E00",
         lw=1.0,
         title_color="#9A3412",
-        title_fs=7.5,
-        sub_fs=6.1,
+        title_fs=7.4,
+        sub_fs=6.0,
     )
 
-    # Orthogonal connectors
-    add_arrow(ax_a, (0.16, 0.705), (0.195, 0.56), connectionstyle="angle,angleA=0,angleB=90,rad=2", color="#475569")
-    add_arrow(ax_a, (0.16, 0.295), (0.195, 0.44), connectionstyle="angle,angleA=0,angleB=90,rad=2", color="#475569")
-    add_arrow(ax_a, (0.39, 0.56), (0.430, 0.705), connectionstyle="angle,angleA=0,angleB=90,rad=2", color="#0072B2")
-    add_arrow(ax_a, (0.39, 0.44), (0.430, 0.295), connectionstyle="angle,angleA=0,angleB=90,rad=2", color="#D55E00")
-    add_arrow(ax_a, (0.715, 0.705), (0.752, 0.705), color="#0072B2")
-    add_arrow(ax_a, (0.715, 0.295), (0.752, 0.295), color="#D55E00")
-
-    # Clean outer residual paths for h_t = [e_t; o_t] (never crossing any box)
-    add_arrow(
+    # Strict orthogonal Z-step & horizontal connectors (every arrowhead lands strictly perpendicular)
+    add_ortho_arrow(
         ax_a,
-        (0.292, 0.67),
-        (0.871, 0.84),
-        connectionstyle="angle,angleA=90,angleB=0,rad=3",
-        color="#64748B",
-        ls="--",
-        lw=0.80,
+        [(0.145, 0.695), (0.1675, 0.695), (0.1675, 0.585), (0.190, 0.585)],
+        color="#475569",
+        lw=0.95,
     )
-    add_arrow(
+    add_ortho_arrow(
         ax_a,
-        (0.292, 0.33),
-        (0.871, 0.16),
-        connectionstyle="angle,angleA=-90,angleB=0,rad=3",
+        [(0.145, 0.325), (0.1675, 0.325), (0.1675, 0.435), (0.190, 0.435)],
+        color="#475569",
+        lw=0.95,
+    )
+    add_ortho_arrow(
+        ax_a,
+        [(0.386, 0.585), (0.411, 0.585), (0.411, 0.695), (0.436, 0.695)],
+        color="#0072B2",
+        lw=0.95,
+    )
+    add_ortho_arrow(
+        ax_a,
+        [(0.386, 0.435), (0.411, 0.435), (0.411, 0.325), (0.436, 0.325)],
+        color="#D55E00",
+        lw=0.95,
+    )
+    add_arrow(ax_a, (0.710, 0.695), (0.758, 0.695), color="#0072B2", lw=0.95, mutation_scale=8.8)
+    add_arrow(ax_a, (0.710, 0.325), (0.758, 0.325), color="#D55E00", lw=0.95, mutation_scale=8.8)
+
+    # Clean outer residual paths for h_t = [e_t; o_t] (generous vertical clearance, entering top/bottom perpendicular)
+    add_ortho_arrow(
+        ax_a,
+        [(0.288, 0.680), (0.288, 0.892), (0.8765, 0.892), (0.8765, 0.830)],
         color="#64748B",
         ls="--",
-        lw=0.80,
+        lw=0.85,
+        mutation_scale=8.5,
+    )
+    add_ortho_arrow(
+        ax_a,
+        [(0.288, 0.340), (0.288, 0.128), (0.8765, 0.128), (0.8765, 0.190)],
+        color="#64748B",
+        ls="--",
+        lw=0.85,
+        mutation_scale=8.5,
     )
     ax_a.text(
-        0.58,
-        0.92,
+        0.584,
+        0.916,
         r"Residual $h_t = [e_t; o_t]$",
         transform=ax_a.transAxes,
         ha="center",
@@ -279,8 +298,8 @@ def generate_fig1() -> Path:
         color="#475569",
     )
     ax_a.text(
-        0.58,
-        0.035,
+        0.584,
+        0.032,
         r"Exact odd symmetry: $z_t^-(\bar{e},\bar{e})=0,\; z_t^-(\bar{o},\bar{e})=-z_t^-(\bar{e},\bar{o})$",
         transform=ax_a.transAxes,
         ha="center",
